@@ -57,3 +57,7 @@ Matches the silkscreen. Note: GND and "probe not touching" both read 0, so the l
 - **TP-B, 2x4 power block: R1, R2 = 5 V; R3, R4 = 3.3 V; L1-L4 = 0 (GND).** Table in "Shield power-block pin mapping" above.
 - Incident during TP-B: COM3 vanished once just after the probe went onto R1; it came back after a re-plug and R1 then read 5 V steadily. Most likely the USB cable was nudged (a probe on a supply pin goes through 1k, so it cannot short). No heat reported.
 - Laptop note: the CP210x driver sometimes replays the last line many times right after the port opens; readings after that are clean. Ignore the burst.
+
+## Full build (13 Dec 2026): diagram ready, not wired yet
+- Diagram: [wiring/full_circuit.png](wiring/full_circuit.png). Module photos checked: HC-SR04 (Vcc Trig Echo Gnd), HW-201 IR (OUT GND VCC), MH-FMD buzzer (VCC I/O GND, "低电平触发" = active-LOW), SG90 (orange/red/brown), capacitor LH.NOVA 470 uF 25 V.
+- Breadboard: S1 divider as in B1 (rows 5/10/15, a-e); S2 divider mirrored on f-j (1k i5-i10, 2.2k h10-h15, echo f5, j10 -> D35 S, j15 -> D35 G). a-e side rails: outer red = +5V (from VP row V), inner blue = GND (from VP row G), C1 across them at column 13. f-j side outer red = +3.3V (from power block R3), feeding IR OUTER, IR INNER and buzzer VCC.
