@@ -44,19 +44,17 @@
 
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
-- ESP32 core 3.3.12 installed; B0 sketch compiles. Pending: flash it to COM3 after the user confirms.
+- **B0 PASS (13 Dec 2026):** ESP32 core 3.3.12 installed, B0 sketch flashed to COM3 and verified; serial shows `EVT:BOOT:bench-0.1`, chip ESP32-D0WD-V3, heartbeats every 2 s.
 
 ### Phase 1 verification
 - Atlas: after the password reset, the server prints `connected to MongoDB database "parking_dev"` and `/api/health` returns `{"ok":true,"db":"connected","dbName":"parking_dev"}`.
 
 ### User must do next ([HUMAN])
-1. Confirm the ESP32 is plugged in (USB only, nothing wired to it) so the B0 sketch can be flashed.
-2. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
+1. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
 
 ### Next ([AUTO])
 - [GATE] User tries Phase 4 on phone + laptop and approves, then Phase 5 (Python bridge).
 - Before deploying: run the test suite under Node 22 too.
-- Flash the B0 sketch (needs user confirmation).
 
 ### Notes / discrepancies
 - `context.md` is authoritative. The PDF (logic-level converter, hotspot/offline, 30 cm jumpers) and the temporary circuit diagram are older or illustrative.

@@ -21,3 +21,15 @@ Note: when opening COM3 from a script, set DTR and RTS to False before opening, 
 ## Shield power-block pin mapping (B1)
 
 Not measured yet.
+
+### B0 sketch flash (13 Dec 2026): PASS
+- `arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 firmware/bench_test` (core 3.3.12): 270 KB written, hash verified, auto-reset via RTS. No BOOT button needed.
+- Serial at 115200 after an EN reset (`rst:0x1 POWERON_RESET`, `SPI_FAST_FLASH_BOOT`):
+  ```
+  EVT:BOOT:bench-0.1
+  INFO:chip=ESP32-D0WD-V3 rev=301 cores=2 flashMB=4
+  EVT:HB:2000
+  EVT:HB:4000
+  EVT:HB:6000
+  ```
+- Board, USB-serial, flashing and our serial protocol framing all work. No GPIO touched.
