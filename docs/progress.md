@@ -115,3 +115,10 @@
 - 2x4 power block: right column top two = 5 V, bottom two = 3.3 V; left column = GND. Details in docs/wiring_notes.md.
 - Diagram: docs/wiring/B1_rail_check.png.
 - [GATE] Next: B2 buzzer (needs the B2 diagram first).
+
+## 13 Dec 2026: plan change (user decision) - B2..B7 compressed into 2 steps
+- Discrepancy with context.md Section 9 / Phase 6 step 4 ("B0 to B7 one at a time"): the user chose to wire the full circuit once instead of one module per test.
+- Step 1 "full build": one final circuit diagram, wire everything with USB unplugged, photo check against the diagram, pre-power checklist, then flash `bench-1.0` and test each part on its own command: BUZZ (B2), SERVO (B3), IR (B4), US (B5), ALL (B6). Wiring rules and the GPIO map are unchanged.
+- B7 (gate state machine dry run) moves into Phase 7, since the production firmware contains the state machine.
+- The B1 divider (1k rows 5-10, 2.2k rows 10-15, D34 S/G) becomes the S1 echo divider; the brown wire becomes the S1 Echo wire.
+- `firmware/bench_test` is now bench-1.0 (compiled, not flashed). Waiting for photos of the buzzer, IR, HC-SR04 and servo pin labels.
