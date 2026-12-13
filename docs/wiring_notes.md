@@ -61,3 +61,17 @@ Matches the silkscreen. Note: GND and "probe not touching" both read 0, so the l
 ## Full build (13 Dec 2026): diagram ready, not wired yet
 - Diagram: [wiring/full_circuit.png](wiring/full_circuit.png). Module photos checked: HC-SR04 (Vcc Trig Echo Gnd), HW-201 IR (OUT GND VCC), MH-FMD buzzer (VCC I/O GND, "低电平触发" = active-LOW), SG90 (orange/red/brown), capacitor LH.NOVA 470 uF 25 V.
 - Breadboard: S1 divider as in B1 (rows 5/10/15, a-e); S2 divider mirrored on f-j (1k i5-i10, 2.2k h10-h15, echo f5, j10 -> D35 S, j15 -> D35 G). a-e side rails: outer red = +5V (from VP row V), inner blue = GND (from VP row G), C1 across them at column 13. f-j side outer red = +3.3V (from power block R3), feeding IR OUTER, IR INNER and buzzer VCC.
+
+## Full build bring-up (13–14 Dec 2026, bench-1.0 → bench-1.1)
+
+- Wired per `docs/wiring/full_circuit.png`. User declined photos (wiring too dense to read); a self-check table was used instead. 3.3 V rail wires were placed at columns 27–30 (long breadboard); R3 was moved next to them in case the rail is split.
+- At power-up the buzzer sounded continuously: the old B1 sketch did not drive GPIO25, so the active-LOW buzzer was on. Fixed by flashing bench-1.0, which sets it HIGH first.
+- **IR OUTER/INNER:** first read stuck at 1 (LOW) with nothing in front, which was a wiring slip. After the user rechecked, idle = 0 and each sensor toggles independently. ✅ It flickers at the edge of its range, so the production firmware must debounce.
+- **US S2 (D33/D35):** ✅ 174 cm to open space, 3 cm with a hand in front.
+- **US S1:** −1 (no echo). Diagnosis:
+  - The PINS command (added in bench-1.1) showed that row 5 → 1k → row 10 → red wire → D34 is good: 5 V at row 5 reads 3.16 V, the ADC maximum.
+  - The original brown wire was replaced by a test jumper (male end in d5).
+  - Sensor swap: the original S1 HC-SR04 gives −1 even on S2's proven wires, and while it is connected it also stops the good sensor from working. **That HC-SR04 is faulty and is marked BAD.**
+  - The good sensor stays on S2. The D32 wires (Trig/Vcc/Gnd) are still untested with a known-good sensor. To do when the replacement arrives.
+- Lesson: never apply 5 V directly to row 10, the divider midpoint, because that puts 5 V on GPIO34. Briefly happened during diagnosis (~seconds); D34 still reads normally afterwards.
+- **Buzzer:** silent at idle ✅ (BUZZ beep test pending user confirmation).

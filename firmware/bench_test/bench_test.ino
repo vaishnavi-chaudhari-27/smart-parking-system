@@ -2,6 +2,7 @@
 // The whole circuit is wired once; each part is tested on its own command.
 //
 // Type a command in the serial monitor (115200 baud) and press Enter:
+//   PINS   echo-path check: voltage at both divider midpoints (D34, D35)
 //   B1     rail check: GPIO34 through the 1k/2.2k divider (B1 wiring only)
 //   BUZZ   buzzer: 200 ms beep every 2 s (active-LOW, idle HIGH = silent)
 //   SERVO  servo on GPIO13: slow sweep 0 -> 90 -> 0, repeated
@@ -15,7 +16,7 @@
 
 #include <ESP32Servo.h>
 
-const char *FW_VERSION = "bench-1.0";
+const char *FW_VERSION = "bench-1.1";
 const unsigned long HEARTBEAT_MS = 2000;
 
 // Pin map (context.md Section 4.2). Do not change without asking.
@@ -38,7 +39,7 @@ const unsigned long ECHO_TIMEOUT_US = 25000;  // about 4 m; no echo -> -1
 
 Servo gate;
 
-bool tB1 = false, tBuzz = false, tServo = false, tIr = false, tUs = false;
+bool tPins = false, tB1 = false, tBuzz = false, tServo = false, tIr = false, tUs = false;
 
 unsigned long lastHeartbeat = 0;
 String inputLine;
@@ -61,6 +62,15 @@ void runB1(unsigned long now) {
       if (r[j] < r[i]) { int t = r[i]; r[i] = r[j]; r[j] = t; }
   float pinV = analogReadMilliVolts(ADC_PIN_B1) / 1000.0f;
   Serial.printf("B1:ADC=%d probe~%.2fV => %s\n", r[2], pinV * DIVIDER_RATIO, classify(r[2]));
+}
+
+// ---------- PINS: echo-path diagnostic (both divider midpoints) ----------
+unsigned long lastPins = 0;
+void runPins(unsigned long now) {
+  if (now - lastPins < 500) return;
+  lastPins = now;
+  float v34 = analogReadMilliVolts(34) / 1000.0f, v35 = analogReadMilliVolts(35) / 1000.0f;
+  Serial.printf("PINS:D34=%.2fV(in~%.1fV) D35=%.2fV(in~%.1fV)\n", v34, v34 * DIVIDER_RATIO, v35, v35 * DIVIDER_RATIO);
 }
 
 // ---------- Buzzer ----------
@@ -131,7 +141,7 @@ void runUs(unsigned long now) {
 
 // ---------- Commands ----------
 void stopAll() {
-  tB1 = tBuzz = tServo = tIr = tUs = false;
+  tPins = tB1 = tBuzz = tServo = tIr = tUs = false;
   buzzerOff();
   servoStop();
 }
@@ -140,11 +150,12 @@ void startTest(const String &name) {
   Serial.print("ACK:");
   Serial.println(name);
   if (name == "STOP") { stopAll(); Serial.println("TEST:STOP"); return; }
+  if (name == "PINS") { stopAll(); tPins = true; return; }
   if (name == "B1") { stopAll(); tB1 = true; return; }
   if (name == "BUZZ") { stopAll(); tBuzz = true; buzzCycleStart = millis(); return; }
   if (name == "SERVO") { stopAll(); tServo = true; servoStart(); return; }
   if (name == "IR") { stopAll(); tIr = true; runIr(millis(), true); return; }
-  if (name == "US") { stopAll(); tUs = true; return; }
+  if (name == "US") { stopAll(); pinMode(PIN_S1_ECHO, INPUT); pinMode(PIN_S2_ECHO, INPUT); tUs = true; return; }
   if (name == "ALL") {
     stopAll();
     tBuzz = tServo = tIr = tUs = true;
@@ -155,7 +166,7 @@ void startTest(const String &name) {
   }
   Serial.print("INFO:unknown command '");
   Serial.print(name);
-  Serial.println("'. Available: B1 BUZZ SERVO IR US ALL STOP");
+  Serial.println("'. Available: PINS B1 BUZZ SERVO IR US ALL STOP");
 }
 
 void setup() {
@@ -170,7 +181,8 @@ void setup() {
   pinMode(PIN_S2_ECHO, INPUT);
   pinMode(PIN_IR_OUTER, INPUT);
   pinMode(PIN_IR_INNER, INPUT);
-  analogSetPinAttenuation(ADC_PIN_B1, ADC_11db);
+  analogSetPinAttenuation(34, ADC_11db);
+  analogSetPinAttenuation(35, ADC_11db);
   // Servo is NOT attached at boot, so it never moves until SERVO or ALL is typed.
 
   Serial.begin(115200);
@@ -196,6 +208,7 @@ void loop() {
     }
   }
 
+  if (tPins) runPins(now);
   if (tB1) runB1(now);
   if (tBuzz) runBuzz(now);
   if (tServo) runServo(now);

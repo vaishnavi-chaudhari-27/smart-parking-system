@@ -122,3 +122,8 @@
 - B7 (gate state machine dry run) moves into Phase 7, since the production firmware contains the state machine.
 - The B1 divider (1k rows 5-10, 2.2k rows 10-15, D34 S/G) becomes the S1 echo divider; the brown wire becomes the S1 Echo wire.
 - `firmware/bench_test` is now bench-1.0 (compiled, not flashed). Waiting for photos of the buzzer, IR, HC-SR04 and servo pin labels.
+
+### 14 Dec 2026 — Full build powered (bench-1.1)
+- Full circuit wired. Results: IR ✅, US S2 ✅, buzzer idle-silent ✅. **US S1 sensor faulty** (proved by a sensor swap). The user will replace it later; for now we continue with one ultrasonic sensor.
+- bench-1.1 adds a `PINS` command (voltages at both divider midpoints).
+- Pending: BUZZ beep confirmation, SERVO test, D32 wiring check with a new HC-SR04.
