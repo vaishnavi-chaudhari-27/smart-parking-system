@@ -20,7 +20,7 @@ Note: when opening COM3 from a script, set DTR and RTS to False before opening, 
 
 ## Shield power-block pin mapping (B1)
 
-Not measured yet.
+Not measured yet (TP-B, next).
 
 ### B0 sketch flash (13 Dec 2026): PASS
 - `arduino-cli upload -p COM3 --fqbn esp32:esp32:esp32 firmware/bench_test` (core 3.3.12): 270 KB written, hash verified, auto-reset via RTS. No BOOT button needed.
@@ -38,7 +38,10 @@ Not measured yet.
 - User photo: the 3-pin JUMP header (labels 3.3V / V / 5V) has the cap on **V + 5V**, the 3.3V pin bare. Matches Section 4.1.
 - To be proven electrically in B1 (VP row V pin must read 5V).
 
-### B1 rail check: pending
+### B1 rail check: in progress (TP-A PASS)
 - Sketch `firmware/bench_test` bench-0.2 compiled (type `B1` in the serial monitor). Not flashed yet.
 - Wiring diagram: [wiring/B1_rail_check.png](wiring/B1_rail_check.png). Spaced layout: R1 1k B5–B10, R2 2.2k C10–C15, yellow A10 → D34 S, black A15 → D34 G, probe at E5.
 - Photo check (13 Dec 2026): shield 3-pin rows are printed **S · V · G with S on the outer edge and G next to the ESP32**. ESP32 seated with its EN/VP/VIN labels matching the shield's. User's wire colours: RED = row 10 → D34 S (signal), ORANGE = row 15 → D34 G (GND), BROWN = row 5 probe (loose). Diagram updated to match.
+- Flashed bench-0.2 to COM3 (13 Dec 2026, core 3.3.12): 282 KB, hash verified. Boots, heartbeats OK.
+- Probe loose: `B1:ADC=0` (2.2k pulls GPIO34 to GND; the "~0.21 V" is the ADC calibration floor, not a real voltage). Proves the divider ground path and the D34 S/G jumpers.
+- **TP-A, V pin of the VP row: `ADC=4095` steady for ~75 s (150 samples)**. The ADC is saturated, which means the pin saw above ~3.1 V, so the probe saw at least ~4.6 V. A 3.3 V rail would read ~2700 (2.27 V at the pin). **Result: the shield's V pins carry 5 V, so the JUMP cap on V + 5V works. PASS.** (USB 5 V minus the DevKit's diode is typically ~4.7–4.9 V; the ADC cannot show the exact value above its range.)
