@@ -1,0 +1,29 @@
+{
+  "name": "parking-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Smart Car Parking System - Node.js + Express + Socket.io + MongoDB backend",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "mongoose": "^9.13.4",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4",
+    "supertest": "^7.3.2",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,6 @@
+opencv-python
+pyzbar
+pyserial
+python-socketio[client]
+websocket-client
+python-dotenv

@@ -1,0 +1,37 @@
+# Progress log
+
+## Current phase: Phase 1 - Scaffold (done except the Atlas connection check)
+
+### Decisions (from the Phase 0 answers, 13 Dec 2026)
+- Databases: `parking_dev` (development), `parking_test` (tests). Atlas IP access list believed OK.
+- VPS: later. The code goes to GitHub, and the user pulls and deploys it manually in the final phase. The VPS runs Node v22.13.0.
+- No domain: the VPS will be used by IP with a free SSL certificate.
+- `RATE_PER_HOUR=100` (INR), `MINUTES_PER_BILLED_HOUR=1` (demo mode).
+- Track: software first. Hardware boot-up (B0) is done when the user plugs the ESP32 in over USB.
+- Node: laptop keeps v25; code targets Node 22.13+.
+- `docs/RUNBOOK.md` holds the run/demo commands and is updated every phase.
+
+### Done
+- Phase 0: environment checked (`docs/environment.md`).
+- Phase 1:
+  - git repo (`main` branch) and `.gitignore` (all `.env*` except `.env.example` are ignored).
+  - `server/`: Express 5, Mongoose 9, Socket.io 4, qrcode, dotenv, cors, express-rate-limit; vitest, supertest. Minimal `/api/health` + DB connect.
+  - `client/`: Vite 8 + React 19 + react-router 7, routes `/`, `/kiosk`, `/admin` (placeholders). Dev server and production build verified.
+  - `bridge/`: venv + requirements installed. OpenCV QR works, pyzbar DLL missing (fallback planned).
+  - `server/.env` (parking_dev, random secrets) and `bridge/.env` (same gateway token) created, not committed.
+  - arduino-cli + ESP32 core + ESP32Servo installed.
+  - `docs/RUNBOOK.md`, `README.md`.
+
+### Blocked
+- **Atlas login fails** (`bad auth`). The user must reset the database-user password in Atlas and update `.env.local`, then the connection is re-tested.
+
+### User must do next ([HUMAN])
+1. Fix the Atlas database-user credentials (see the chat instructions).
+2. Plug the bare ESP32 into the laptop with the USB-C data cable for test B0 (details in chat).
+3. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
+
+### Next ([AUTO])
+- Re-test Atlas, then Phase 2 (backend core).
+
+### Notes / discrepancies
+- `context.md` is authoritative. The PDF (logic-level converter, hotspot/offline, 30 cm jumpers) and the temporary circuit diagram are older or illustrative.

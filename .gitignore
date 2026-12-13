@@ -1,0 +1,30 @@
+# Secrets (never commit). Only .env.example files are tracked.
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Build output
+client/dist/
+dist/
+build/
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Bridge runtime output
+snapshots/
+
+# Arduino build output
+firmware/**/build/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
