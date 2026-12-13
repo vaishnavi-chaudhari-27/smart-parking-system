@@ -343,7 +343,6 @@ p { margin: 0; }
 .k-sub { font-size: clamp(18px, 3vh, 36px); font-weight: 500; opacity: 0.92; max-width: 34ch; }
 .k-big-slot { display: inline-flex; align-items: baseline; gap: 0.25em; font-weight: 900; font-size: clamp(56px, 13vh, 170px); line-height: 1; background: rgb(255 255 255 / 0.14); border-radius: 0.2em; padding: 0.06em 0.35em; margin-top: 0.1em; }
 .k-big-slot small { font-size: 0.32em; font-weight: 700; letter-spacing: 0.08em; opacity: 0.85; }
-.k-plate { font-family: var(--mono); font-size: clamp(16px, 2.4vh, 28px); font-weight: 700; letter-spacing: 0.12em; background: #fff; color: #0f172a; padding: 6px 16px; border-radius: 8px; border: 3px solid #0f172a; box-shadow: 0 0 0 2px #fff; }
 .k-progress { position: absolute; left: 0; bottom: 0; height: 6px; background: rgb(255 255 255 / 0.55); animation: k-progress linear forwards; }
 @keyframes k-progress { from { width: 100%; } to { width: 0%; } }
 

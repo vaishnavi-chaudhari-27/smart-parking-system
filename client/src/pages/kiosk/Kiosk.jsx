@@ -90,7 +90,6 @@ function Banner({ view, eventKey, withCam }) {
           <div className="k-title">Welcome, {view.name}!</div>
           <div className="k-sub">Please proceed to</div>
           <div className="k-big-slot"><small>SLOT</small>{view.slot}</div>
-          {view.vehicle && <div className="k-plate">{view.vehicle}</div>}
         </>
       );
       break;
@@ -102,7 +101,6 @@ function Banner({ view, eventKey, withCam }) {
           {view.extraAmount > 0
             ? <div className="k-sub">Overstay charge {formatINR(view.extraAmount)} added to your bill. Drive safe.</div>
             : <div className="k-sub">Drive safe. See you again soon.</div>}
-          {view.vehicle && <div className="k-plate">{view.vehicle}</div>}
         </>
       );
       break;
@@ -380,7 +378,7 @@ export default function Kiosk() {
                   <span className="t">{formatClock(a.at)}</span>
                   <span className={`tag ${a.type}`}>{a.type.replace('_', ' ')}</span>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {a.name || ''}{a.vehicle ? ` · ${a.vehicle}` : ''}{!a.name && a.type === 'DENIED' ? a.text : ''}{a.type === 'WRONG_SLOT' ? ` slot ${a.slot}` : ''}
+                    {a.name || ''}{!a.name && a.type === 'DENIED' ? a.text : ''}{a.type === 'WRONG_SLOT' ? ` slot ${a.slot}` : ''}
                   </span>
                 </li>
               ))}

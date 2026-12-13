@@ -88,6 +88,7 @@
   - Also: the slot card shows a started-but-unused booking as "next", and the kiosk stays silent when an alarm clears because the car drove out.
   - Tests: server 90/90, bridge 18/18. Browser replay of the user's story: after the exit, slot 1 shows OCCUPIED with no alarm, then AVAILABLE once the sensor clears.
 - **Kiosk protected (13 Dec 2026, user request):** `/kiosk` asks for `ADMIN_KEY`, and the server only lets a kiosk join the live room (camera frames, gate events) with the key. The key is remembered on the kiosk device (localStorage) until Lock. Tests: server 91/91 (new: a kiosk without the key receives no frames or events); browser check of locked, wrong key, unlocked, reload and Lock.
+- **Vehicle number off the kiosk (13 Dec 2026, user decision):** kept in booking, pass and admin; no longer sent to or shown on the kiosk (avoids the "why no number-plate recognition?" question next to the live camera). Deviates from `context.md` (kiosk showed a masked plate). Tests 91/91.
 
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
@@ -104,5 +105,6 @@
 - Before deploying: run the test suite under Node 22 too.
 
 ### Notes / discrepancies
+- Kiosk no longer shows the masked vehicle number (user decision, 13 Dec 2026); first name only.
 - Wrong-slot rule changed from `context.md` (line 313) on the user's request (13 Dec 2026): a car with no booking inside is OCCUPIED (admin log UNKNOWN_CAR), not WRONG_SLOT. See `docs/booking_rules.md`.
 - `context.md` is authoritative. The PDF (logic-level converter, hotspot/offline, 30 cm jumpers) and the temporary circuit diagram are older or illustrative.

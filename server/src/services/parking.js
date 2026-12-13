@@ -21,7 +21,7 @@ import { Slot } from '../models/Slot.js';
 import { Booking } from '../models/Booking.js';
 import { createToken, verifyToken, newNonce } from './qrToken.js';
 import { bookingPrice, overstayCharge, overstayMinutes } from './billing.js';
-import { validateBookingInput, normalizeMobile, firstName, maskVehicle } from './validate.js';
+import { validateBookingInput, normalizeMobile, firstName } from './validate.js';
 import { logEvent } from './eventLog.js';
 import { emitSlots, emitBooking, emitKiosk, emitClock } from './realtime.js';
 import * as gateway from './gateway.js';
@@ -411,7 +411,7 @@ async function startGateAction(booking, action, source) {
   const name = firstName(booking.name);
   if (action === 'ENTRY') {
     emitKiosk({
-      type: 'WELCOME', name, slot: booking.slot, vehicle: maskVehicle(booking.vehicleNo), endAt: booking.endAt,
+      type: 'WELCOME', name, slot: booking.slot, endAt: booking.endAt,
       text: `Welcome, ${name}! Please proceed to slot ${booking.slot}.`,
     });
   } else {
@@ -419,7 +419,7 @@ async function startGateAction(booking, action, source) {
       ratePerHour: config.ratePerHour, bufferMin: config.bufferMin, blockMin: config.overstayBlockMin,
     });
     emitKiosk({
-      type: 'GOODBYE', name, slot: booking.slot, vehicle: maskVehicle(booking.vehicleNo), extraAmount: extra,
+      type: 'GOODBYE', name, slot: booking.slot, extraAmount: extra,
       text: extra > 0 ? `Thank you, ${name}. Overstay charge ${extra} rupees. Drive safe.` : `Thank you, ${name}. Drive safe.`,
     });
   }

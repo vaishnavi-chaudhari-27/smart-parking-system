@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { createToken, verifyToken, newNonce } from '../src/services/qrToken.js';
 import { bookingPrice, overstayCharge, overstayMinutes } from '../src/services/billing.js';
 import { overlaps } from '../src/services/parking.js';
-import { validateBookingInput, normalizeMobile, firstName, maskVehicle } from '../src/services/validate.js';
+import { validateBookingInput, normalizeMobile, firstName } from '../src/services/validate.js';
 
 const SECRET = 'test-secret-1234567890';
 const ID = '6b1e65ccbb18341cee7640c9';
@@ -134,9 +134,8 @@ describe('validation', () => {
     expect(normalizeMobile('98765 43210')).toBe('9876543210');
   });
 
-  it('builds kiosk-safe names and plates', () => {
+  it('shows only the first name on the kiosk', () => {
     expect(firstName('Rahul Sharma')).toBe('Rahul');
     expect(firstName('')).toBe('Guest');
-    expect(maskVehicle('MH12AB1234')).toBe('MH12****34');
   });
 });

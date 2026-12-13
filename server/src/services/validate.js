@@ -66,10 +66,3 @@ export function validateBookingInput(body, rules, now) {
 export function firstName(name) {
   return String(name || '').trim().split(/\s+/)[0] || 'Guest';
 }
-
-// "MH12AB1234" -> "MH12****34"
-export function maskVehicle(v) {
-  const s = String(v || '');
-  if (s.length <= 6) return s.replace(/.(?=.{2})/g, '*');
-  return s.slice(0, 4) + '*'.repeat(s.length - 6) + s.slice(-2);
-}

@@ -95,7 +95,7 @@ describe('gateway namespace', () => {
     expect((await cmd).reqId).toBeTruthy();
     const w = await welcome;
     expect(w.text).toBe('Welcome, Priya! Please proceed to slot 2.');
-    expect(w.vehicle).toMatch(/\*/); // plate is masked on the kiosk
+    expect(w).not.toHaveProperty('vehicle'); // the kiosk never gets the vehicle number
 
     const inside = next(driver, 'booking:update', (u) => u.status === 'INSIDE');
     const done = await bridge.emitWithAck('gw:event', { type: 'GATE', state: 'ENTRY_DONE', raw: 'EVT:GATE:ENTRY_DONE' });
