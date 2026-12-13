@@ -89,12 +89,22 @@ Invoke-RestMethod -Method Post -Uri "$API/slot"      -Headers $H -Body '{"slot":
 
 Timing rules to remember in demos: the same QR is ignored for 4 s after a scan (`SCAN_DEBOUNCE_SEC`), and an exit scan within 15 s of entry is ignored (`MIN_STAY_SEC`).
 
-## 3. Tests _(Phase 3)_
+## 3. Tests
 
 ```powershell
-cd server; npm test             # unit + API + socket tests on the parking_test database
-node ..\tools\e2e_sim.js        # full story with no hardware (Phase 3)
+cd server; npm test             # 60 tests: unit + state machine + API + sockets + e2e story (about 45 s)
 ```
+
+Tests always use the `parking_test` database and wipe it, so they never touch `parking_dev` or demo data.
+
+End-to-end story against a **running** server (needs a free slot; takes ~25 s because of the real debounce and minimum-stay timings):
+
+```powershell
+node tools\e2e_sim.mjs                                   # local server on port 3000
+node tools\e2e_sim.mjs --url https://<vps-ip>            # VPS (set $env:ADMIN_KEY first)
+```
+
+Good viva demo of the backend: run it while the admin page and kiosk are open, and every step shows live.
 
 ## 4. Bridge (laptop to ESP32 + webcam) _(Phase 5)_
 

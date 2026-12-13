@@ -1,6 +1,6 @@
 # Progress log
 
-## Current phase: Phase 3 - Backend tests (Phase 2 complete)
+## Current phase: Phase 3 - Backend tests (done, waiting at [GATE])
 
 ### Decisions (from the Phase 0 answers, 13 Dec 2026)
 - Databases: `parking_dev` (development), `parking_test` (tests). Atlas IP access list believed OK.
@@ -31,6 +31,10 @@
   - Additions beyond the spec: `MIN_STAY_SEC` (15 s; an exit scan right after entry is ignored), admin "buzzer off" stays silent until the wrong slot clears, scans are denied with GATE_OFFLINE when the bridge/ESP32 is offline (the simulator bypasses this).
   - Verified by hand on `parking_test` (simulator story + fake bridge over `/gateway`). Found and fixed a bug: kiosk sockets missed `kiosk:join` because listeners were registered after an await.
 
+- Phase 3 (backend tests):
+  - `server/tests/`: unit (QR, billing, validation), state machine, REST API (supertest), Socket.io (real server + fake bridge/browsers), e2e. **60/60 pass** (`npm test`, ~45 s, `parking_test` only).
+  - `tools/e2e_sim.mjs`: full story over HTTP (18 steps), standalone or inside the tests. Passed standalone with real timings in 24 s.
+
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
 - Pending: flash the B0 sketch once the ESP32 core download finishes.
@@ -43,7 +47,8 @@
 2. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
 
 ### Next ([AUTO])
-- Phase 3: automated tests + `tools/e2e_sim.js`, then [GATE] for user approval.
+- [GATE] User approves Phase 3 results, then Phase 4 (React app).
+- Before deploying: run the test suite under Node 22 too.
 - Flash the B0 sketch when the ESP32 core is installed.
 
 ### Notes / discrepancies
