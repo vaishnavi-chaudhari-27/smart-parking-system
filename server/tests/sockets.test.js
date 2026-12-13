@@ -138,6 +138,31 @@ describe('gateway namespace', () => {
     bridge.close();
     expect(await offline).toMatchObject({ bridgeOnline: false, espOnline: false });
   });
+
+  it('relays camera frames to kiosks, and asks for them only while a kiosk is open', async () => {
+    const bridge = await onlineBridge();
+    const kiosk = open();
+    await connected(kiosk);
+    const on = next(bridge, 'gw:stream', (d) => d.on === true);
+    kiosk.emit('kiosk:join');
+    await on;
+
+    const frame = next(kiosk, 'kiosk:frame');
+    await bridge.emitWithAck('gw:frame', {
+      jpg: Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
+      w: 640,
+      h: 480,
+      boxes: [{ pts: [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]], read: true }, { pts: 'bad' }],
+    });
+    const f = await frame;
+    expect(f).toMatchObject({ w: 640, h: 480 });
+    expect(f.boxes).toEqual([{ pts: [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5], [0.1, 0.5]], read: true }]);
+    expect(Buffer.from(f.jpg)).toHaveLength(4);
+
+    const off = next(bridge, 'gw:stream', (d) => d.on === false);
+    kiosk.close();
+    await off;
+  });
 });
 
 describe('browser namespace', () => {

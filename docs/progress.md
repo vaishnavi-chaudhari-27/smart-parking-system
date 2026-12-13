@@ -1,6 +1,6 @@
 # Progress log
 
-## Current phase: Phase 5 - Python bridge (done, waiting at [GATE])
+## Current phase: Phase 5 approved; kiosk live camera added (waiting for user check), then Phase 6
 
 ### Decisions (from the Phase 0 answers, 13 Dec 2026)
 - Databases: `parking_dev` (development), `parking_test` (tests). Atlas IP access list believed OK.
@@ -49,6 +49,9 @@
   - QR decoder: OpenCV (`QRCodeDetectorAruco`). pyzbar is used automatically only if its DLL loads (needs the VC++ 2013 runtime, not installed: not needed).
   - Tests: `bridge/tests` 16/16 pass. Mock run against a local server: entry, exit, then ALREADY_USED denial; booking COMPLETED, slots free. Real ESP32 (B0 sketch) auto-detected on COM3; server showed bridge + ESP32 online.
   - Only the built-in "720p HD Camera" (index 0) is present; the C270 has not been plugged in yet.
+
+- Phase 5 approved by the user (real QR read by the laptop camera via camera_check).
+- Kiosk live camera (user request): the bridge sends a small JPEG preview (8 fps, 480 px) with the QR outline over `/gateway` (`gw:frame`, acked, only while a kiosk is open: server sends `gw:stream`); the server relays it to the kiosk room (volatile). Kiosk shows it left of the banner with scanning / QR detected / accepted / refused animations. Tests: server 61/61, bridge 17/17; verified with screenshots (idle, accepted, refused).
 
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.

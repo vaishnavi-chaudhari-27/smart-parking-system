@@ -332,6 +332,57 @@ p { margin: 0; }
 .k-scan-frame::after { content: ''; position: absolute; left: -8%; right: -8%; height: 4px; border-radius: 4px; background: #818cf8; box-shadow: 0 0 18px 4px #818cf8; animation: k-scan 2.2s ease-in-out infinite; }
 @keyframes k-scan { 0%, 100% { top: 4%; } 50% { top: 92%; } }
 
+/* Stage: optional live camera panel + banner */
+.k-stage { flex: 1; min-height: 0; display: flex; gap: clamp(10px, 1.4vw, 20px); }
+.k-stage > .k-banner { flex: 1; min-width: 0; }
+.k-stage.with-cam .k-title { font-size: clamp(30px, 5.6vh, 74px); }
+.k-stage.with-cam .k-sub { font-size: clamp(16px, 2.7vh, 32px); }
+.k-stage.with-cam .k-big-slot { font-size: clamp(50px, 12vh, 150px); }
+.k-hint { font-size: clamp(13px, 1.9vh, 20px); color: #94a3b8; }
+.k-point { color: #a5b4fc; animation: k-point 1.6s ease-in-out infinite; }
+@keyframes k-point { 50% { transform: translateX(-10px); } }
+
+.k-cam {
+  --cam: #818cf8;
+  position: relative; flex: 0 0 auto; height: 100%; aspect-ratio: 4 / 3; max-width: 52%;
+  border-radius: clamp(20px, 2vw, 32px); overflow: hidden; background: #020617;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cam) 65%, transparent), 0 24px 70px -18px var(--cam);
+  transition: box-shadow 0.3s ease;
+}
+.k-cam.cam-reading { --cam: #fbbf24; }
+.k-cam.cam-ok { --cam: #22c55e; }
+.k-cam.cam-denied { --cam: #ef4444; animation: k-cam-shake 0.5s ease; }
+.k-cam-view { position: absolute; inset: 0; }
+.k-cam-view img, .k-cam-view svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
+.k-cam-view polygon { fill: color-mix(in srgb, var(--cam) 22%, transparent); stroke: var(--cam); stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.k-cam::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgb(2 6 23 / 0.55)); }
+.k-cam-corner { position: absolute; z-index: 2; width: 13%; aspect-ratio: 1; border: 6px solid var(--cam); filter: drop-shadow(0 0 8px var(--cam)); transition: border-color 0.3s ease; }
+.k-cam-corner.tl { top: 9%; left: 9%; border-right: 0; border-bottom: 0; border-top-left-radius: 18px; }
+.k-cam-corner.tr { top: 9%; right: 9%; border-left: 0; border-bottom: 0; border-top-right-radius: 18px; }
+.k-cam-corner.bl { bottom: 9%; left: 9%; border-right: 0; border-top: 0; border-bottom-left-radius: 18px; }
+.k-cam-corner.br { bottom: 9%; right: 9%; border-left: 0; border-top: 0; border-bottom-right-radius: 18px; }
+.cam-idle .k-cam-corner { animation: k-cam-breathe 2.4s ease-in-out infinite; }
+.cam-reading .k-cam-corner { animation: k-cam-breathe 0.6s ease-in-out infinite; }
+@keyframes k-cam-breathe { 50% { opacity: 0.45; } }
+.k-cam-laser { position: absolute; z-index: 2; left: 11%; right: 11%; height: 3px; border-radius: 3px; background: var(--cam); box-shadow: 0 0 16px 4px var(--cam); animation: k-cam-laser 2.4s ease-in-out infinite; }
+.cam-reading .k-cam-laser { animation-duration: 0.9s; }
+@keyframes k-cam-laser { 0%, 100% { top: 12%; } 50% { top: 87%; } }
+.k-cam-live { position: absolute; z-index: 3; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgb(2 6 23 / 0.6); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 0.12em; }
+.k-cam-live .dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: k-cam-blink 1.2s infinite; }
+@keyframes k-cam-blink { 50% { opacity: 0.25; } }
+.k-cam-status {
+  position: absolute; z-index: 3; left: 50%; bottom: 16px; transform: translateX(-50%);
+  padding: 8px 18px; border-radius: 999px; white-space: nowrap;
+  background: rgb(15 23 42 / 0.78); backdrop-filter: blur(6px); color: #fff;
+  font-weight: 700; font-size: clamp(14px, 1.3vw, 19px);
+  border: 1px solid color-mix(in srgb, var(--cam) 75%, transparent);
+}
+.k-cam-result { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--cam) 30%, transparent); animation: k-cam-result 2.8s ease forwards; }
+.k-cam-result .icon { width: 30%; height: auto; aspect-ratio: 1; padding: 5%; border-radius: 50%; background: var(--cam); color: #fff; box-shadow: 0 0 60px var(--cam); }
+@keyframes k-cam-result { 0% { opacity: 0; transform: scale(0.6); } 12% { opacity: 1; transform: scale(1.06); } 20% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes k-cam-shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .k-cam-laser, .k-cam-corner, .k-point { animation: none !important; } }
+
 .k-bottom { display: grid; grid-template-columns: 1fr 1fr 1fr 1.5fr; gap: clamp(10px, 1.4vw, 20px); height: clamp(140px, 23vh, 230px); }
 .k-tile { border-radius: 20px; background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.08); padding: clamp(12px, 1.4vw, 20px); display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
 .k-tile-label { font-size: clamp(11px, 0.9vw, 13px); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #94a3b8; }

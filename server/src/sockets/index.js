@@ -4,7 +4,7 @@
 import mongoose from 'mongoose';
 import { config } from '../config.js';
 import { safeEqual, isAdminKey } from '../middleware/adminAuth.js';
-import { attachIo, ROOMS } from '../services/realtime.js';
+import { attachIo, ROOMS, kioskViewerCount, emitKioskFrame } from '../services/realtime.js';
 import * as gateway from '../services/gateway.js';
 import * as parking from '../services/parking.js';
 import { logEvent } from '../services/eventLog.js';
@@ -16,7 +16,13 @@ export function setupSockets(io) {
   io.on('connection', (socket) => {
     // Register listeners synchronously first: anything awaited before this point would
     // let early client messages (e.g. kiosk:join sent on connect) arrive with no listener.
-    socket.on('kiosk:join', () => socket.join(ROOMS.kiosk));
+    socket.on('kiosk:join', () => {
+      socket.join(ROOMS.kiosk);
+      gateway.updateStreamDemand(kioskViewerCount());
+    });
+
+    // Rooms are already left when 'disconnect' fires, so the count is correct here.
+    socket.on('disconnect', () => gateway.updateStreamDemand(kioskViewerCount()));
 
     socket.on('booking:join', ({ bookingId } = {}) => {
       if (mongoose.isValidObjectId(bookingId)) socket.join(ROOMS.booking(bookingId));
@@ -50,6 +56,21 @@ export function setupSockets(io) {
   gw.on('connection', (socket) => {
     logEvent('gateway', 'BRIDGE_CONNECTED', { socketId: socket.id });
     gateway.markBridgeHeartbeat();
+    socket.emit('gw:stream', { on: gateway.isStreamWanted() });
+
+    // Live camera preview for the kiosk: { jpg: <binary>, w, h, boxes: [{ pts, read }] }.
+    // The ack lets the bridge send the next frame only after this one arrived (no backlog).
+    socket.on('gw:frame', (frame, ack) => {
+      if (frame && Buffer.isBuffer(frame.jpg) && frame.jpg.length > 0 && frame.jpg.length <= 300_000) {
+        emitKioskFrame({
+          jpg: frame.jpg,
+          w: Number(frame.w) || 0,
+          h: Number(frame.h) || 0,
+          boxes: gateway.cleanBoxes(frame.boxes),
+        });
+      }
+      if (typeof ack === 'function') ack();
+    });
 
     socket.on('gw:hb', (payload = {}) => gateway.markBridgeHeartbeat(payload));
 

@@ -11,7 +11,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bridge import PendingAcks  # noqa: E402
-from camera import MockCamera, QrDecoder, ScanDebouncer, SnapshotSaver, write_image  # noqa: E402
+from camera import MockCamera, QrDecoder, ScanDebouncer, SnapshotSaver, preview_frame, write_image  # noqa: E402
 from protocol import booking_id_of, format_command, is_valid_command, parse_ack, parse_event  # noqa: E402
 from serial_link import MockEsp32  # noqa: E402
 
@@ -70,6 +70,19 @@ class CameraTests(unittest.TestCase):
         dec = QrDecoder()
         self.assertEqual(dec.decode(None), [])
         self.assertEqual(dec.decode(np.zeros((480, 640, 3), np.uint8)), [])
+
+    def test_detect_gives_outline_and_preview_scales_it(self):
+        img = qr_image(TOKEN)
+        dets = QrDecoder().detect(img)
+        self.assertEqual(len(dets), 1)
+        self.assertEqual(dets[0][0], TOKEN)
+        big = cv2.resize(img, (1280, 960))
+        p = preview_frame(big, QrDecoder().detect(big), width=480)
+        self.assertEqual((p["w"], p["h"]), (480, 360))
+        self.assertTrue(p["jpg"].startswith(b"\xff\xd8"))
+        box = p["boxes"][0]
+        self.assertTrue(box["read"])
+        self.assertTrue(all(0 <= v <= 1 for pt in box["pts"] for v in pt))
 
     def test_debounce(self):
         d = ScanDebouncer(4.0)

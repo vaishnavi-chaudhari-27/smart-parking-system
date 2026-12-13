@@ -74,6 +74,8 @@ If the phone cannot connect, Windows Firewall is blocking Node: when Windows ask
 
 **Kiosk (laptop/monitor at the gate):** open `/kiosk` and click **Start kiosk** once (browsers only allow sound after a click). Then press the fullscreen button (top right) or F11. It shows a big banner (Welcome / Goodbye / Denied / Wrong slot / Offline), voice + chimes, the two slot tiles, the gate arm and recent activity. Mute button is top right. `/kiosk?preview` skips the Start overlay (no sound) for a quick look.
 
+**Live camera on the kiosk:** while the bridge runs with a camera, the kiosk shows the gate camera on the left (mirrored like a selfie so drivers can aim; `/kiosk?mirror=0` turns that off). The frame is blue and scanning while idle, amber when a QR is in view, green with a check when the pass is accepted, red with a cross when it is refused. The bridge only sends frames while a kiosk tab is open (8 per second, 480 px wide, about 0.3-0.5 Mbit/s; change with `KIOSK_STREAM_FPS` / `KIOSK_STREAM_WIDTH` in `bridge\.env`, `0` = off). Anyone who opens `/kiosk` can see this camera, so on the VPS only share the kiosk URL with people who may see the gate.
+
 **Admin:** open `/admin` and log in with `ADMIN_KEY` from `server\.env` (kept for this browser tab only; *Lock* logs out). It shows bridge/ESP32/gate/buzzer status, revenue and counts, slot sensors, **Open/Close gate**, **Silence buzzer**, a bookings table (search, Active/Past/All) and the live event log.
 
 **Simulator panel (admin page, no hardware needed):** pick a paid booking and press *Scan QR*, then *Car entered* / *Car exited* / *No car (timeout)* for the gate sensor, and *Car in slot N* / *Slot N empty* for each slot sensor. This is the easiest way to demo the whole story with just the laptop. (Disabled in production unless `ENABLE_SIMULATOR=true`.)
@@ -113,7 +115,7 @@ Timing rules to remember in demos: the same QR is ignored for 4 s after a scan (
 ## 3. Tests
 
 ```powershell
-cd server; npm test             # 60 tests: unit + state machine + API + sockets + e2e story (about 45 s)
+cd server; npm test             # 61 tests: unit + state machine + API + sockets + e2e story (about 45 s)
 ```
 
 Tests always use the `parking_test` database and wipe it, so they never touch `parking_dev` or demo data.
@@ -133,7 +135,7 @@ The bridge connects the ESP32 (USB serial) and the webcam (QR) to the server. Ru
 
 ```powershell
 bridge\venv\Scripts\python.exe bridge\bridge.py                  # real ESP32 (COM port auto-detected) + real webcam
-bridge\venv\Scripts\python.exe bridge\bridge.py --show           # same, with a live camera preview window (q quits)
+bridge\venv\Scripts\python.exe bridge\bridge.py --show           # same, plus a local camera window (not needed: the kiosk shows the camera)
 bridge\venv\Scripts\python.exe bridge\bridge.py --no-camera      # ESP32 only
 bridge\venv\Scripts\python.exe bridge\bridge.py --server https://<vps-ip>    # against the VPS (or set SERVER_URL in bridge\.env)
 bridge\venv\Scripts\python.exe bridge\bridge.py --help
@@ -179,7 +181,7 @@ Put the index of the C270 in `CAMERA_INDEX` in `bridge\.env` (the built-in lapto
 ### Bridge tests
 
 ```powershell
-bridge\venv\Scripts\python.exe -m unittest discover -s bridge\tests -v   # 16 tests, ~4 s, no server or hardware needed
+bridge\venv\Scripts\python.exe -m unittest discover -s bridge\tests -v   # 17 tests, ~4 s, no server or hardware needed
 ```
 
 Close Arduino IDE / any Serial Monitor first: only one program can open the COM port.

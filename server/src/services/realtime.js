@@ -31,3 +31,13 @@ export function emitAdminLog(entry) {
 export function emitGatewayStatus(status) {
   io?.emit('gateway:status', status);
 }
+
+// Number of browsers showing the kiosk (they are the only viewers of the camera feed).
+export function kioskViewerCount() {
+  return io?.of('/').adapter.rooms.get(ROOMS.kiosk)?.size ?? 0;
+}
+
+// Live camera frame for the kiosk. Volatile: a slow kiosk skips frames instead of queueing them.
+export function emitKioskFrame(frame) {
+  io?.to(ROOMS.kiosk).volatile.emit('kiosk:frame', frame);
+}

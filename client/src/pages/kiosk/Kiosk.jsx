@@ -4,6 +4,8 @@
 //   2. WRONG_SLOT while any slot is in the wrong-slot state
 //   3. OFFLINE when the server, bridge or ESP32 is not connected
 //   4. IDLE ("show your QR")
+// When the bridge streams the gate camera, a live camera panel sits left of the banner,
+// with the QR outline drawn on it and its frame colour following the scan result.
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon.jsx';
@@ -16,8 +18,66 @@ const SHOW_MS = { WELCOME: 9000, GOODBYE: 7000, DENIED: 6000, TIMEOUT: 6000 };
 const SOUND = { WELCOME: 'success', GOODBYE: 'info', DENIED: 'error', TIMEOUT: 'error', WRONG_SLOT: 'alert' };
 const WRONG_REPEAT_MS = 15000;
 const WRONG_REPEAT_MAX = 3;
+const FEED_STALE_MS = 3000; // no frame for this long = hide the camera panel
+const BOX_FRESH_MS = 800;   // a QR outline older than this no longer counts as "QR detected"
+const CAM_RESULT = { WELCOME: 'ok', GOODBYE: 'ok', DENIED: 'denied' };
+const CAM_TEXT = {
+  idle: 'Scanning…',
+  reading: 'QR detected · checking…',
+  ok: 'Pass accepted',
+  denied: 'Not accepted',
+};
 
-function Banner({ view, eventKey }) {
+// Latest camera frame pushed by the bridge (via the server): { url, w, h, boxes, at }.
+function useCameraFeed() {
+  const [feed, setFeed] = useState(null);
+  useEffect(() => {
+    const onFrame = (f) => {
+      if (!f?.jpg) return;
+      const url = URL.createObjectURL(new Blob([f.jpg], { type: 'image/jpeg' }));
+      setFeed((prev) => {
+        // Free the previous image a little later, once the new one is on screen.
+        if (prev?.url) setTimeout(() => URL.revokeObjectURL(prev.url), 1500);
+        return { url, w: f.w || 640, h: f.h || 480, boxes: f.boxes || [], at: Date.now() };
+      });
+    };
+    socket.on('kiosk:frame', onFrame);
+    return () => socket.off('kiosk:frame', onFrame);
+  }, []);
+  return feed;
+}
+
+function CameraPanel({ feed, state, resultKey, mirror }) {
+  const { w, h } = feed;
+  const boxes = Date.now() - feed.at < BOX_FRESH_MS ? feed.boxes : [];
+  return (
+    <section className={`k-cam cam-${state}`} aria-label="Live gate camera">
+      {/* Mirrored like a selfie camera, so drivers can line up their phone easily. */}
+      <div className="k-cam-view" style={mirror ? { transform: 'scaleX(-1)' } : undefined}>
+        <img src={feed.url} alt="" draggable={false} />
+        <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          {boxes.map((b, i) => (
+            <polygon key={i} className={b.read ? 'read' : ''} points={b.pts.map(([x, y]) => `${x * w},${y * h}`).join(' ')} />
+          ))}
+        </svg>
+      </div>
+      <span className="k-cam-corner tl" />
+      <span className="k-cam-corner tr" />
+      <span className="k-cam-corner bl" />
+      <span className="k-cam-corner br" />
+      {(state === 'idle' || state === 'reading') && <div className="k-cam-laser" />}
+      <span className="k-cam-live"><span className="dot" />LIVE</span>
+      {(state === 'ok' || state === 'denied') && (
+        <div key={resultKey} className="k-cam-result">
+          <Icon name={state === 'ok' ? 'check' : 'x'} stroke={3} />
+        </div>
+      )}
+      <div className="k-cam-status">{CAM_TEXT[state]}</div>
+    </section>
+  );
+}
+
+function Banner({ view, eventKey, withCam }) {
   const { type } = view;
   let content;
   switch (type) {
@@ -86,7 +146,14 @@ function Banner({ view, eventKey }) {
       );
       break;
     default:
-      content = (
+      content = withCam ? (
+        <>
+          <div className="k-symbol k-point"><Icon name="arrowLeft" stroke={2.5} /></div>
+          <div className="k-title">Welcome to SmartPark</div>
+          <div className="k-sub">Hold your QR pass up to the camera</div>
+          <div className="k-hint">10–20 cm away · screen brightness up · hold still</div>
+        </>
+      ) : (
         <>
           <div className="k-scan-frame"><Icon name="qr" stroke={1.5} /></div>
           <div className="k-title">Welcome to SmartPark</div>
@@ -135,6 +202,8 @@ export default function Kiosk() {
   const gw = useGatewayStatus();
   const connected = useSocketConnected();
   const now = useNow(1000);
+  const feed = useCameraFeed();
+  const mirror = params.get('mirror') !== '0';
 
   const [transient, setTransient] = useState(null); // { ...event, until, showMs, key }
   const [lastWrong, setLastWrong] = useState(null);
@@ -199,6 +268,12 @@ export default function Kiosk() {
     view = { type: 'IDLE', key: 'IDLE' };
   }
 
+  const feedLive = Boolean(feed) && Math.max(now, Date.now()) - feed.at < FEED_STALE_MS;
+  const activeResult = transient && transient.until > now ? CAM_RESULT[transient.type] : null;
+  let camState = 'idle';
+  if (activeResult) camState = activeResult;
+  else if (feed && feed.boxes.length && Date.now() - feed.at < BOX_FRESH_MS) camState = 'reading';
+
   function start() {
     unlock();
     setStarted(true);
@@ -234,7 +309,10 @@ export default function Kiosk() {
         </div>
       </header>
 
-      <Banner view={view} eventKey={view.key} />
+      <div className={`k-stage${feedLive ? ' with-cam' : ''}`}>
+        {feedLive && <CameraPanel feed={feed} state={camState} resultKey={transient?.key} mirror={mirror} />}
+        <Banner view={view} eventKey={view.key} withCam={feedLive} />
+      </div>
 
       <footer className="k-bottom">
         {(slots.length ? slots : [{ number: 1, status: 'AVAILABLE' }, { number: 2, status: 'AVAILABLE' }]).map((s) => (

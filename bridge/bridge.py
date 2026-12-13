@@ -25,7 +25,7 @@ from dotenv import load_dotenv
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from camera import MockCamera, QrDecoder, RealCamera, ScanDebouncer, SnapshotSaver  # noqa: E402
+from camera import MockCamera, QrDecoder, RealCamera, ScanDebouncer, SnapshotSaver, preview_frame  # noqa: E402
 from protocol import booking_id_of, format_command, is_valid_command, parse_ack, parse_event  # noqa: E402
 from serial_link import MockEsp32, RealSerial  # noqa: E402
 
@@ -74,6 +74,11 @@ class Bridge:
         self.running = True
         self.last_result = ""  # shown in the preview window
         self._last_connect_error = None
+        # Live preview for the kiosk: sent only while a kiosk is open (server says so with gw:stream),
+        # at most stream_fps frames/s, and the next frame only after the server confirmed the last one.
+        self.stream_on = False
+        self._frame_in_flight = 0.0
+        self._last_frame_sent = 0.0
 
         if args.mock_serial:
             self.link = MockEsp32(self.on_serial_line)
@@ -104,6 +109,7 @@ class Bridge:
         @sio.on("disconnect", namespace=NS)
         def _disconnect(*_):
             self.server_ok = False
+            self.stream_on = False
             log.warning("server connection lost, reconnecting...")
 
         @sio.on("connect_error", namespace=NS)
@@ -117,6 +123,13 @@ class Bridge:
                 log.error("server rejected the bridge: GATEWAY_TOKEN in bridge/.env does not match server/.env")
             else:
                 log.warning("cannot reach server (%s), retrying...", msg)
+
+        @sio.on("gw:stream", namespace=NS)
+        def _stream(data):
+            on = bool((data or {}).get("on")) and self.args.stream_fps > 0 and self.camera is not None
+            if on != self.stream_on:
+                log.info("kiosk camera preview %s", "ON (a kiosk is open)" if on else "off")
+            self.stream_on = on
 
         @sio.on("gw:cmd", namespace=NS)
         def _command(data):
@@ -233,9 +246,11 @@ class Bridge:
             frame = self.camera.read()
             if frame is None:
                 continue
-            texts = self.decoder.decode(frame)
-            for text in texts:
-                self.on_qr(text, frame)
+            detections = self.decoder.detect(frame)
+            for text, _ in detections:
+                if text:
+                    self.on_qr(text, frame)
+            self._maybe_stream(frame, detections)
             if show:
                 view = frame.copy()
                 status = f"server {'OK' if self.server_ok else 'OFFLINE'} | ESP32 {'OK' if self.esp_online() else 'OFFLINE'}"
@@ -245,6 +260,25 @@ class Bridge:
                 cv2.imshow("SmartPark bridge (press q to quit)", view)
                 if cv2.waitKey(1) & 0xFF == ord("q"):
                     self.running = False
+
+    def _maybe_stream(self, frame, detections):
+        if not (self.stream_on and self.server_ok):
+            return
+        now = time.monotonic()
+        if now - self._last_frame_sent < 1.0 / self.args.stream_fps:
+            return
+        if self._frame_in_flight and now - self._frame_in_flight < 2.0:
+            return  # previous frame not confirmed yet: skip this one (slow network)
+        payload = preview_frame(frame, detections, width=self.args.stream_width)
+        if payload is None:
+            return
+        self._last_frame_sent = self._frame_in_flight = now
+
+        def done(*_):
+            self._frame_in_flight = 0.0
+
+        if not self._emit("gw:frame", payload, callback=done):
+            self._frame_in_flight = 0.0
 
     # ---------------- console (mock helpers) ----------------
     def _console_loop(self):
@@ -299,7 +333,11 @@ def parse_args(argv=None):
     p.add_argument("--mock-camera", metavar="PATH", help="feed QR images from a file or folder instead of the webcam")
     p.add_argument("--mock-camera-every", type=float, default=25.0, metavar="SEC", help="mock camera: show the next QR every SEC seconds")
     p.add_argument("--no-camera", action="store_true", help="run without any camera")
-    p.add_argument("--show", action="store_true", help="show a live camera preview window")
+    p.add_argument("--show", action="store_true", help="also show a local camera window (the kiosk shows the camera anyway)")
+    p.add_argument("--stream-fps", type=float, default=float(env("KIOSK_STREAM_FPS", "8") or 0), metavar="N",
+                   help="camera preview frames per second sent to the kiosk (0 = off, default 8)")
+    p.add_argument("--stream-width", type=int, default=int(env("KIOSK_STREAM_WIDTH", "480") or 480), metavar="PX",
+                   help="width of the kiosk preview in pixels (default 480)")
     p.add_argument("--verbose", action="store_true", help="also print raw serial lines")
     args = p.parse_args(argv)
     args.token = env("GATEWAY_TOKEN", "")

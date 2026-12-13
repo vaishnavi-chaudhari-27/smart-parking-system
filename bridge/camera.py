@@ -103,15 +103,30 @@ class MockCamera:
     def __init__(self, source, every_sec=25.0, show_sec=2.0, first_after=5.0):
         path = Path(source)
         files = sorted(p for p in path.iterdir() if p.suffix.lower() in IMAGE_EXTS) if path.is_dir() else [path]
-        self.images = [img for img in (read_image(p) for p in files) if img is not None]
-        if not self.images:
+        images = [img for img in (read_image(p) for p in files) if img is not None]
+        if not images:
             raise SystemExit(f"--mock-camera: no readable images in {source}")
+        # Place each QR in the middle of a camera-sized frame, like a phone held up to the camera.
+        self.images = [self._in_frame(img) for img in images]
         self.every = max(every_sec, show_sec + 1)
         self.show = show_sec
         # The first QR appears after `first_after` seconds, once the server and ESP32 links are up.
         self.start = time.monotonic() + first_after
-        self.blank = np.full((480, 640, 3), 235, np.uint8)
+        self.blank = np.full((480, 640, 3), 60, np.uint8)
+        cv2.putText(self.blank, "MOCK CAMERA", (150, 250), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (150, 150, 150), 3)
         self.name = f"mock camera ({len(self.images)} image{'s' if len(self.images) > 1 else ''}, every {self.every:g} s)"
+
+    @staticmethod
+    def _in_frame(img, size=(640, 480), qr_height=270):
+        canvas = np.full((size[1], size[0], 3), 60, np.uint8)
+        scale = qr_height / img.shape[0]
+        qr = cv2.resize(img, (int(img.shape[1] * scale), qr_height), interpolation=cv2.INTER_AREA)
+        qh, qw = qr.shape[:2]
+        if qw > size[0]:
+            return cv2.resize(img, size)
+        y, x = (size[1] - qh) // 2, (size[0] - qw) // 2
+        canvas[y:y + qh, x:x + qw] = qr
+        return canvas
 
     def read(self):
         time.sleep(0.1)  # about 10 fps is plenty
@@ -143,19 +158,57 @@ class QrDecoder:
         else:
             self._cv = cv2.QRCodeDetector()
 
-    def decode(self, frame):
-        """Return the list of QR texts found in the frame (usually 0 or 1). Never raises."""
+    def detect(self, frame):
+        """Return [(text, points)] for every QR seen. text is "" when a QR is visible but
+        could not be read yet; points is a 4x2 float array in pixels. Never raises."""
         if frame is None:
             return []
         try:
             if self._zbar is not None:
                 gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-                found = self._zbar.decode(gray)
-                return [r.data.decode("utf-8", "replace") for r in found if r.type == "QRCODE" and r.data]
+                out = []
+                for r in self._zbar.decode(gray):
+                    if r.type != "QRCODE":
+                        continue
+                    pts = np.array([(p.x, p.y) for p in r.polygon], np.float32)
+                    if len(pts) != 4:
+                        x, y, w, h = r.rect
+                        pts = np.array([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], np.float32)
+                    out.append((r.data.decode("utf-8", "replace"), pts))
+                return out
             ok, texts, points, _ = self._cv.detectAndDecodeMulti(frame)
-            return [t for t in texts if t] if ok else []
+            if not ok or points is None:
+                return []
+            return [(t or "", np.asarray(p, np.float32).reshape(4, 2)) for t, p in zip(texts, points)]
         except Exception:
             return []
+
+    def decode(self, frame):
+        """Return the list of QR texts found in the frame (usually 0 or 1). Never raises."""
+        return [t for t, _ in self.detect(frame) if t]
+
+
+def preview_frame(frame, detections, width=480, quality=70):
+    """Small JPEG of the frame for the kiosk, plus the QR outlines scaled to 0..1.
+
+    Returns {"jpg": bytes, "w", "h", "boxes": [{"pts", "read"}]} or None.
+    """
+    try:
+        h, w = frame.shape[:2]
+        if w > width:
+            small = cv2.resize(frame, (width, int(h * width / w)), interpolation=cv2.INTER_AREA)
+        else:
+            small = frame
+        ok, buf = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, quality])
+        if not ok:
+            return None
+        boxes = [
+            {"pts": [[round(float(x) / w, 4), round(float(y) / h, 4)] for x, y in pts], "read": bool(text)}
+            for text, pts in detections[:4]
+        ]
+        return {"jpg": buf.tobytes(), "w": int(small.shape[1]), "h": int(small.shape[0]), "boxes": boxes}
+    except Exception:
+        return None
 
 
 class ScanDebouncer:

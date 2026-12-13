@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { emitGatewayStatus } from './realtime.js';
 
 let gatewayNs = null;
+let streamWanted = false; // true while at least one kiosk is open: the bridge then sends camera frames
 
 const state = {
   bridgeOnline: false,
@@ -85,8 +86,31 @@ export function sendCommand(cmd) {
   return { delivered: true, reqId };
 }
 
+// Tells the bridge to start/stop sending camera frames, depending on whether any kiosk is open.
+export function updateStreamDemand(kioskViewers) {
+  const on = kioskViewers > 0;
+  if (on === streamWanted) return;
+  streamWanted = on;
+  gatewayNs?.emit('gw:stream', { on });
+}
+
+export function isStreamWanted() {
+  return streamWanted;
+}
+
+// Keeps only well-formed QR outlines: up to 4 boxes of 4 points, coordinates 0..1.
+export function cleanBoxes(boxes) {
+  if (!Array.isArray(boxes)) return [];
+  const inRange = (v) => typeof v === 'number' && Number.isFinite(v) && v >= -0.1 && v <= 1.1;
+  return boxes
+    .slice(0, 4)
+    .filter((b) => Array.isArray(b?.pts) && b.pts.length === 4 && b.pts.every((p) => Array.isArray(p) && p.length === 2 && p.every(inRange)))
+    .map((b) => ({ pts: b.pts.map(([x, y]) => [x, y]), read: Boolean(b.read) }));
+}
+
 // For tests: reset to a clean state.
 export function resetGatewayState() {
+  streamWanted = false;
   Object.assign(state, {
     bridgeOnline: false, espOnline: false, gateState: 'UNKNOWN', buzzer: false, lastBridgeHb: 0, lastEspHb: 0,
   });
