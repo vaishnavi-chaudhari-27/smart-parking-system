@@ -14,12 +14,9 @@ cd "C:\Users\Vaishnavi Chaudhari\OneDrive\Desktop\car-parking-system"
 ## 1. One-time setup (fresh clone or new laptop)
 
 ```powershell
-# Server
-cd server; npm install; cd ..
+# Server + client packages (from the project root)
+npm run setup                                  # = npm install in server\ and client\
 Copy-Item server\.env.example server\.env     # then fill in MONGODB_URI and the 3 secrets
-
-# Client
-cd client; npm install; cd ..
 
 # Python bridge
 cd bridge
@@ -39,17 +36,17 @@ Secrets live only in `server\.env` and `bridge\.env`. Both are git-ignored. Neve
 
 ## 2. Development (software only, no hardware)
 
-Open two terminals:
+One command from the project root starts both (backend with auto-restart + React app with hot reload). The output is prefixed `[server]` / `[client]`, and **Ctrl+C stops both**:
 
 ```powershell
-# Terminal 1: backend (auto-restarts on file changes)
-cd server; npm run dev
+npm run dev
 ```
 
-```powershell
-# Terminal 2: React app with hot reload
-cd client; npm run dev
-```
+If PowerShell says "running scripts is disabled", use `npm.cmd run dev` (or once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`).
+
+Other root shortcuts: `npm run build` (client build), `npm start` (build + serve everything on port 3000), `npm test` (server tests).
+
+Separately, if you prefer two terminals: `cd server; npm run dev` and `cd client; npm run dev`.
 
 Check it works:
 

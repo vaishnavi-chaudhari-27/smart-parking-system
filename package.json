@@ -1,0 +1,12 @@
+{
+  "name": "smart-car-parking-system",
+  "private": true,
+  "description": "Root helper scripts. The apps live in server/ and client/.",
+  "scripts": {
+    "setup": "npm --prefix server install && npm --prefix client install",
+    "dev": "node tools/dev.mjs",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix client run build && npm --prefix server start",
+    "test": "npm --prefix server test"
+  }
+}
