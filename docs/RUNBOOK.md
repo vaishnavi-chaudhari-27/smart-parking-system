@@ -66,6 +66,27 @@ curl.exe http://localhost:3000/api/health
 
 From a phone on the same Wi-Fi, use the laptop's IP instead of `localhost` (Vite prints it as "Network").
 
+If the phone cannot connect, Windows Firewall is blocking Node: when Windows asks "Allow Node.js on private networks?", click **Allow** (private only). The Wi-Fi must be set to a *Private* network.
+
+### Using the web app (Phase 4)
+
+**Driver (phone):** `/` shows live slots, then "Book this slot" opens the form (name, mobile, email, vehicle, hours) with a live price. After **Pay** (simulated UPI/Card/Wallet), the QR pass appears with *Save QR* and *Copy ID*. The booking page updates live (gate opening, inside, wrong-slot alert, completed with bill). Bookings are remembered on the device; `/find` looks one up by booking ID or mobile.
+
+**Kiosk (laptop/monitor at the gate):** open `/kiosk` and click **Start kiosk** once (browsers only allow sound after a click). Then press the fullscreen button (top right) or F11. It shows a big banner (Welcome / Goodbye / Denied / Wrong slot / Offline), voice + chimes, the two slot tiles, the gate arm and recent activity. Mute button is top right. `/kiosk?preview` skips the Start overlay (no sound) for a quick look.
+
+**Admin:** open `/admin` and log in with `ADMIN_KEY` from `server\.env` (kept for this browser tab only; *Lock* logs out). It shows bridge/ESP32/gate/buzzer status, revenue and counts, slot sensors, **Open/Close gate**, **Silence buzzer**, a bookings table (search, Active/Past/All) and the live event log.
+
+**Simulator panel (admin page, no hardware needed):** pick a paid booking and press *Scan QR*, then *Car entered* / *Car exited* / *No car (timeout)* for the gate sensor, and *Car in slot N* / *Slot N empty* for each slot sensor. This is the easiest way to demo the whole story with just the laptop. (Disabled in production unless `ENABLE_SIMULATOR=true`.)
+
+Demo story in 6 clicks: book + pay on phone -> admin *Scan QR* (kiosk says Welcome, gate opens) -> *Car entered* -> *Car in slot N* (first the wrong slot to show the alarm, then empty it and use the right one) -> after 15 s *Scan QR* again (Goodbye + bill) -> *Car exited* -> *Slot N empty*.
+
+### Production-style run (one server, port 3000)
+
+```powershell
+cd client; npm run build        # builds client\dist
+cd ..\server; npm start         # serves the app + API on http://localhost:3000 (and http://<laptop-ip>:3000)
+```
+
 ### Database helpers
 
 ```powershell

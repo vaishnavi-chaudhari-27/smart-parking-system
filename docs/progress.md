@@ -1,6 +1,6 @@
 # Progress log
 
-## Current phase: Phase 3 - Backend tests (done, waiting at [GATE])
+## Current phase: Phase 4 - React app (done, waiting at [GATE])
 
 ### Decisions (from the Phase 0 answers, 13 Dec 2026)
 - Databases: `parking_dev` (development), `parking_test` (tests). Atlas IP access list believed OK.
@@ -35,6 +35,13 @@
   - `server/tests/`: unit (QR, billing, validation), state machine, REST API (supertest), Socket.io (real server + fake bridge/browsers), e2e. **60/60 pass** (`npm test`, ~45 s, `parking_test` only).
   - `tools/e2e_sim.mjs`: full story over HTTP (18 steps), standalone or inside the tests. Passed standalone with real timings in 24 s.
 
+- Phase 4 (React app, `client/`):
+  - Driver (mobile first): home with live slots, booking form with live price and server-matched validation, simulated payment, QR pass (save/copy), live booking page (steps, timers, wrong-slot alert, bill), find booking.
+  - Kiosk: dark full-screen display, banners Welcome/Goodbye/Denied/Wrong slot/Offline with voice + chimes, gate arm animation, slot tiles, recent activity, mute/fullscreen, Start overlay for audio.
+  - Admin: key login, status chips, revenue/counts, slot sensors, gate/buzzer controls, simulator panel, bookings table, live event log.
+  - Server tweaks: `/api/admin/status` returns slot sensor data; gateway emits status when the buzzer changes.
+  - Verified with automated browser screenshots (phone + desktop) over the full story with a fake bridge: no page errors. Tests still 60/60.
+
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
 - Pending: flash the B0 sketch once the ESP32 core download finishes.
@@ -47,7 +54,7 @@
 2. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
 
 ### Next ([AUTO])
-- [GATE] User approves Phase 3 results, then Phase 4 (React app).
+- [GATE] User tries Phase 4 on phone + laptop and approves, then Phase 5 (Python bridge).
 - Before deploying: run the test suite under Node 22 too.
 - Flash the B0 sketch when the ESP32 core is installed.
 

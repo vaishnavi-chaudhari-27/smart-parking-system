@@ -73,8 +73,10 @@ export function checkLiveness(now = Date.now()) {
 // Returns { delivered, reqId }. delivered=false means no bridge is connected.
 export function sendCommand(cmd) {
   const reqId = crypto.randomUUID();
+  const buzzerBefore = state.buzzer;
   if (cmd === 'BUZZ:ON') state.buzzer = true;
   if (cmd === 'BUZZ:OFF') state.buzzer = false;
+  if (state.buzzer !== buzzerBefore) emitGatewayStatus(getStatus());
   if (!gatewayNs || connectedBridges() === 0) {
     if (process.env.NODE_ENV !== 'test') console.log(`[gateway] no bridge connected, command not delivered: ${cmd}`);
     return { delivered: false, reqId };

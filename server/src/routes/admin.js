@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { AppError } from '../errors.js';
 import { adminAuth } from '../middleware/adminAuth.js';
 import { EventLog } from '../models/EventLog.js';
+import { Slot } from '../models/Slot.js';
 import * as parking from '../services/parking.js';
 import * as gateway from '../services/gateway.js';
 
@@ -20,9 +21,17 @@ adminRouter.get('/events', async (req, res) => {
 });
 
 adminRouter.get('/status', async (req, res) => {
+  const slots = await Slot.find().sort({ number: 1 });
   res.json({
     gateway: gateway.getStatus(),
-    slots: await parking.getSlots(),
+    // Admin view includes raw sensor data (public /api/slots does not).
+    slots: slots.map((s) => ({
+      number: s.number,
+      status: s.status,
+      sensorOccupied: s.sensorOccupied,
+      lastDistanceCm: s.lastDistanceCm,
+      updatedAt: s.updatedAt,
+    })),
     revenue: await parking.revenueTotal(),
     simulatorEnabled: config.simulatorEnabled,
   });
