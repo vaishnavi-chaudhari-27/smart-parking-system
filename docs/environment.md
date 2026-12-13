@@ -40,4 +40,5 @@ Checked: 13 Dec 2026, on the development laptop.
 - **arduino-cli 1.6.0** installed with winget (`C:\Program Files\Arduino CLI`), with the `esp32:esp32` core and the `ESP32Servo` library.
 - **Bridge venv** (`bridge/venv`, Python 3.14.10): opencv-python 5.1.0.95, pyserial 3.5, python-socketio 5.19.1, websocket-client 1.9.2, python-dotenv 1.2.4, pyzbar 0.1.9.
   - `pyzbar` **cannot load** `libzbar-64.dll` because the Microsoft Visual C++ 2013 runtime is missing. `cv2.QRCodeDetector` works and is the fallback. Whether to install the VC++ 2013 runtime gets decided in Phase 5 after a real C270 test.
-- **Atlas:** the connection reaches Atlas (the IP is allowed), but it fails with `bad auth : authentication failed` for both the original `.env.local` string and the `parking_dev` version. The database-user credentials must be fixed in Atlas.
+- **Atlas:** the first attempt failed with `bad auth`. After the user reset the database-user password, the connection to `parking_dev` works (13 Dec 2026).
+- **arduino-cli ESP32 core:** the background download failed (`context canceled`, slow connection). The user runs `arduino-cli core install esp32:esp32` in their own window. `ESP32Servo` 6.0.0 is installed.

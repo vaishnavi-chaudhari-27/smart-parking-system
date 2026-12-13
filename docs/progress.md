@@ -1,6 +1,6 @@
 # Progress log
 
-## Current phase: Phase 1 - Scaffold (done except the Atlas connection check)
+## Current phase: Phase 2 - Backend core (Phase 1 complete)
 
 ### Decisions (from the Phase 0 answers, 13 Dec 2026)
 - Databases: `parking_dev` (development), `parking_test` (tests). Atlas IP access list believed OK.
@@ -26,15 +26,16 @@
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
 - Pending: flash the B0 sketch once the ESP32 core download finishes.
 
-### Blocked
-- **Atlas login fails** (`bad auth`). The user must reset the database-user password in Atlas and update `.env.local`, then the connection is re-tested.
+### Phase 1 verification
+- Atlas: after the password reset, the server prints `connected to MongoDB database "parking_dev"` and `/api/health` returns `{"ok":true,"db":"connected","dbName":"parking_dev"}`.
 
 ### User must do next ([HUMAN])
-1. Fix the Atlas database-user credentials (see the chat instructions).
+1. Run `arduino-cli core install esp32:esp32` in your own PowerShell window (the background download failed).
 2. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
 
 ### Next ([AUTO])
-- Re-test Atlas, then Phase 2 (backend core).
+- Phase 2 (backend core), then Phase 3 tests ([GATE]).
+- Flash the B0 sketch when the ESP32 core is installed.
 
 ### Notes / discrepancies
 - `context.md` is authoritative. The PDF (logic-level converter, hotspot/offline, 30 cm jumpers) and the temporary circuit diagram are older or illustrative.
