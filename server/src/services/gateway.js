@@ -1,0 +1,91 @@
+// Tracks the laptop bridge and the ESP32 behind it, and sends commands to them.
+// The server never talks to hardware directly: commands go to the bridge over the
+// authenticated /gateway Socket.io namespace, and the bridge writes them to serial.
+import crypto from 'node:crypto';
+import { config } from '../config.js';
+import { emitGatewayStatus } from './realtime.js';
+
+let gatewayNs = null;
+
+const state = {
+  bridgeOnline: false,
+  espOnline: false,
+  gateState: 'UNKNOWN', // OPEN | CLOSED | UNKNOWN
+  buzzer: false,
+  lastBridgeHb: 0,
+  lastEspHb: 0,
+};
+
+export function attachGatewayNamespace(ns) {
+  gatewayNs = ns;
+}
+
+function connectedBridges() {
+  return gatewayNs ? gatewayNs.sockets.size : 0;
+}
+
+export function getStatus() {
+  return {
+    bridgeOnline: state.bridgeOnline,
+    espOnline: state.espOnline,
+    gateState: state.gateState,
+    buzzer: state.buzzer,
+    lastHb: state.lastEspHb ? new Date(state.lastEspHb).toISOString() : null,
+  };
+}
+
+export function isGateOnline() {
+  return state.bridgeOnline && state.espOnline;
+}
+
+export function markBridgeHeartbeat({ espOnline } = {}) {
+  state.lastBridgeHb = Date.now();
+  // The bridge reports espOnline=false when its serial link is down.
+  if (espOnline === false) state.lastEspHb = 0;
+  checkLiveness();
+}
+
+export function markEspHeartbeat() {
+  state.lastEspHb = Date.now();
+  checkLiveness();
+}
+
+export function setGateState(gateState) {
+  if (state.gateState !== gateState) {
+    state.gateState = gateState;
+    emitGatewayStatus(getStatus());
+  }
+}
+
+// Recomputes online flags from heartbeat age. Called every second and on every heartbeat.
+export function checkLiveness(now = Date.now()) {
+  const timeoutMs = config.heartbeatTimeoutSec * 1000;
+  const bridgeOnline = connectedBridges() > 0 && now - state.lastBridgeHb < timeoutMs;
+  const espOnline = bridgeOnline && now - state.lastEspHb < timeoutMs;
+  const changed = bridgeOnline !== state.bridgeOnline || espOnline !== state.espOnline;
+  state.bridgeOnline = bridgeOnline;
+  state.espOnline = espOnline;
+  if (changed) emitGatewayStatus(getStatus());
+  return changed;
+}
+
+// Sends a command (e.g. "GATE:OPEN", "BUZZ:ON") to every connected bridge.
+// Returns { delivered, reqId }. delivered=false means no bridge is connected.
+export function sendCommand(cmd) {
+  const reqId = crypto.randomUUID();
+  if (cmd === 'BUZZ:ON') state.buzzer = true;
+  if (cmd === 'BUZZ:OFF') state.buzzer = false;
+  if (!gatewayNs || connectedBridges() === 0) {
+    if (process.env.NODE_ENV !== 'test') console.log(`[gateway] no bridge connected, command not delivered: ${cmd}`);
+    return { delivered: false, reqId };
+  }
+  gatewayNs.emit('gw:cmd', { cmd, reqId });
+  return { delivered: true, reqId };
+}
+
+// For tests: reset to a clean state.
+export function resetGatewayState() {
+  Object.assign(state, {
+    bridgeOnline: false, espOnline: false, gateState: 'UNKNOWN', buzzer: false, lastBridgeHb: 0, lastEspHb: 0,
+  });
+}

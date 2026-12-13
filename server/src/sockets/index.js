@@ -1,0 +1,113 @@
+// Socket.io setup.
+//  - Default namespace: browsers (driver, kiosk, admin).
+//  - /gateway namespace: the laptop bridge, authenticated with GATEWAY_TOKEN.
+import mongoose from 'mongoose';
+import { config } from '../config.js';
+import { safeEqual, isAdminKey } from '../middleware/adminAuth.js';
+import { attachIo, ROOMS } from '../services/realtime.js';
+import * as gateway from '../services/gateway.js';
+import * as parking from '../services/parking.js';
+import { logEvent } from '../services/eventLog.js';
+
+export function setupSockets(io) {
+  attachIo(io);
+
+  // ---------------- Browsers ----------------
+  io.on('connection', (socket) => {
+    // Register listeners synchronously first: anything awaited before this point would
+    // let early client messages (e.g. kiosk:join sent on connect) arrive with no listener.
+    socket.on('kiosk:join', () => socket.join(ROOMS.kiosk));
+
+    socket.on('booking:join', ({ bookingId } = {}) => {
+      if (mongoose.isValidObjectId(bookingId)) socket.join(ROOMS.booking(bookingId));
+    });
+
+    socket.on('booking:leave', ({ bookingId } = {}) => {
+      if (mongoose.isValidObjectId(bookingId)) socket.leave(ROOMS.booking(bookingId));
+    });
+
+    // Admin sockets must present the admin key before they receive admin:log.
+    socket.on('admin:join', ({ key } = {}, ack) => {
+      const ok = isAdminKey(key);
+      if (ok) socket.join(ROOMS.admins);
+      if (typeof ack === 'function') ack({ ok });
+    });
+
+    // Initial state for the new browser.
+    socket.emit('gateway:status', gateway.getStatus());
+    parking.getSlots().then((slots) => socket.emit('slots:update', slots)).catch(() => {});
+  });
+
+  // ---------------- Bridge (/gateway) ----------------
+  const gw = io.of('/gateway');
+  gateway.attachGatewayNamespace(gw);
+
+  gw.use((socket, next) => {
+    if (safeEqual(socket.handshake.auth?.token, config.gatewayToken)) return next();
+    next(new Error('unauthorized'));
+  });
+
+  gw.on('connection', (socket) => {
+    logEvent('gateway', 'BRIDGE_CONNECTED', { socketId: socket.id });
+    gateway.markBridgeHeartbeat();
+
+    socket.on('gw:hb', (payload = {}) => gateway.markBridgeHeartbeat(payload));
+
+    socket.on('gw:scan', async ({ token } = {}, ack) => {
+      try {
+        const result = await parking.handleScan(token, { source: 'gateway' });
+        if (typeof ack === 'function') ack(result);
+      } catch (err) {
+        console.error('[gateway] scan failed:', err.message);
+        if (typeof ack === 'function') ack({ result: 'ERROR' });
+      }
+    });
+
+    socket.on('gw:event', async (evt = {}, ack) => {
+      try {
+        const result = await handleGatewayEvent(evt);
+        if (typeof ack === 'function') ack({ ok: true, result });
+      } catch (err) {
+        console.error('[gateway] event failed:', err.message);
+        if (typeof ack === 'function') ack({ ok: false, error: err.message });
+      }
+    });
+
+    socket.on('gw:ack', ({ reqId } = {}) => {
+      if (config.nodeEnv !== 'test') console.log(`[gateway] command acknowledged: ${reqId}`);
+    });
+
+    socket.on('disconnect', (reason) => {
+      logEvent('gateway', 'BRIDGE_DISCONNECTED', { reason });
+      // Re-check on the next tick, after Socket.io has removed the socket.
+      setImmediate(() => gateway.checkLiveness());
+    });
+  });
+}
+
+// Dispatches one event from the bridge. Shape: { type, slot?, state?, dist?, raw? }
+//   HB              ESP32 heartbeat
+//   BOOT            ESP32 (re)started
+//   SLOT            slot sensor changed: state OCCUPIED | FREE
+//   GATE            state OPENED | CLOSED | ENTRY_DONE | EXIT_DONE | TIMEOUT
+//   IR, ERR, other  logged only
+export async function handleGatewayEvent(evt) {
+  const { type, slot, state, dist, raw } = evt;
+  if (type === 'HB') return gateway.markEspHeartbeat();
+
+  gateway.markEspHeartbeat(); // any ESP32 line proves it is alive
+  switch (type) {
+    case 'BOOT':
+      return logEvent('esp32', 'ESP_BOOT', { raw });
+    case 'SLOT':
+      return parking.handleSlotEvent(slot, state === 'OCCUPIED', dist, { source: 'esp32' });
+    case 'GATE':
+      return parking.handleGateEvent(state, { source: 'esp32' });
+    case 'IR':
+      return logEvent('esp32', 'IR', { sensor: evt.sensor ?? null, state: state ?? null, raw });
+    case 'ERR':
+      return logEvent('esp32', 'ESP_ERROR', { raw });
+    default:
+      return logEvent('esp32', 'ESP_OTHER', { type: type ?? null, raw });
+  }
+}

@@ -1,6 +1,6 @@
 # Progress log
 
-## Current phase: Phase 2 - Backend core (Phase 1 complete)
+## Current phase: Phase 3 - Backend tests (Phase 2 complete)
 
 ### Decisions (from the Phase 0 answers, 13 Dec 2026)
 - Databases: `parking_dev` (development), `parking_test` (tests). Atlas IP access list believed OK.
@@ -22,6 +22,15 @@
   - arduino-cli 1.6.0 + ESP32Servo installed (ESP32 core: pending, user installs it).
   - `docs/RUNBOOK.md`, `README.md`.
 
+- Phase 2 (backend core):
+  - Models Slot / Booking / EventLog; `npm run seed` (`--reset` for a clean demo DB).
+  - Services: HMAC QR token, billing, validation, event log, realtime emits, gateway liveness + commands, parking state machine (`server/src/services/parking.js`).
+  - REST: public routes (Section 8.7) + `/api/config`; admin routes with `x-admin-key` + `/api/admin/status`; simulator routes (same handlers as the gateway).
+  - Socket.io: browser namespace (kiosk/booking/admin rooms) and authenticated `/gateway` namespace (scan, events, heartbeats, command/ack).
+  - Reservation expiry job, express-rate-limit on public writes, serves `client/dist` when built.
+  - Additions beyond the spec: `MIN_STAY_SEC` (15 s; an exit scan right after entry is ignored), admin "buzzer off" stays silent until the wrong slot clears, scans are denied with GATE_OFFLINE when the bridge/ESP32 is offline (the simulator bypasses this).
+  - Verified by hand on `parking_test` (simulator story + fake bridge over `/gateway`). Found and fixed a bug: kiosk sockets missed `kiosk:join` because listeners were registered after an await.
+
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
 - Pending: flash the B0 sketch once the ESP32 core download finishes.
@@ -34,7 +43,7 @@
 2. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
 
 ### Next ([AUTO])
-- Phase 2 (backend core), then Phase 3 tests ([GATE]).
+- Phase 3: automated tests + `tools/e2e_sim.js`, then [GATE] for user approval.
 - Flash the B0 sketch when the ESP32 core is installed.
 
 ### Notes / discrepancies

@@ -66,6 +66,29 @@ curl.exe http://localhost:3000/api/health
 
 From a phone on the same Wi-Fi, use the laptop's IP instead of `localhost` (Vite prints it as "Network").
 
+### Database helpers
+
+```powershell
+cd server
+npm run seed                    # make sure slots 1 and 2 exist (safe)
+npm run seed -- --reset         # DELETE all bookings + event logs in parking_dev, both slots AVAILABLE (clean demo start)
+```
+
+### Simulator (no hardware): drive the story with curl
+
+The admin key is `ADMIN_KEY` in `server\.env`. In PowerShell, set it once per terminal:
+
+```powershell
+$K = (Select-String -Path server\.env -Pattern '^ADMIN_KEY=').Line.Split('=',2)[1]
+$H = @{ 'x-admin-key' = $K; 'content-type' = 'application/json' }
+$API = 'http://localhost:3000/api/admin/sim'
+Invoke-RestMethod -Method Post -Uri "$API/scan"      -Headers $H -Body '{"bookingId":"<id>"}'
+Invoke-RestMethod -Method Post -Uri "$API/gate-done" -Headers $H -Body '{"event":"ENTRY_DONE"}'
+Invoke-RestMethod -Method Post -Uri "$API/slot"      -Headers $H -Body '{"slot":1,"occupied":true}'
+```
+
+Timing rules to remember in demos: the same QR is ignored for 4 s after a scan (`SCAN_DEBOUNCE_SEC`), and an exit scan within 15 s of entry is ignored (`MIN_STAY_SEC`).
+
 ## 3. Tests _(Phase 3)_
 
 ```powershell
