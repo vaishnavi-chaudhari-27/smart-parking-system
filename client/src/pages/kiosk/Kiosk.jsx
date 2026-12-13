@@ -10,12 +10,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon.jsx';
 import { socket } from '../../lib/socket.js';
+import { api } from '../../lib/api.js';
 import { useSlots, useGatewayStatus, useSocketConnected, useNow, useOnConnect } from '../../lib/hooks.js';
 import { SLOT_META, formatClock, formatTime, formatINR } from '../../lib/format.js';
 import { unlock, announce, setMuted } from './sound.js';
 
 const SHOW_MS = { WELCOME: 9000, GOODBYE: 7000, DENIED: 6000, TIMEOUT: 6000 };
 const SOUND = { WELCOME: 'success', GOODBYE: 'info', DENIED: 'error', TIMEOUT: 'error', WRONG_SLOT: 'alert' };
+const KEY_STORAGE = 'smartpark.kioskKey'; // kept on this device: the kiosk runs unattended
 const WRONG_REPEAT_MS = 15000;
 const WRONG_REPEAT_MAX = 3;
 const FEED_STALE_MS = 3000; // no frame for this long = hide the camera panel
@@ -202,6 +204,10 @@ function GateTile({ gateState }) {
 export default function Kiosk() {
   const [params] = useSearchParams();
   const [started, setStarted] = useState(params.has('preview'));
+  const [kioskKey, setKioskKey] = useState(() => localStorage.getItem(KEY_STORAGE) || '');
+  const [keyInput, setKeyInput] = useState('');
+  const [keyError, setKeyError] = useState('');
+  const [checking, setChecking] = useState(false);
   const [muted, setMute] = useState(false);
   const slots = useSlots() || [];
   const gw = useGatewayStatus();
@@ -216,7 +222,41 @@ export default function Kiosk() {
   const startedRef = useRef(started);
   startedRef.current = started;
 
-  useOnConnect(() => socket.emit('kiosk:join'), []);
+  // The server checks the key before sending camera frames and gate events.
+  useOnConnect(() => {
+    if (!kioskKey) return;
+    socket.emit('kiosk:join', { key: kioskKey }, (r) => {
+      if (r?.ok) return;
+      localStorage.removeItem(KEY_STORAGE); // key changed on the server: ask again
+      setKioskKey('');
+      setKeyError('The admin key is no longer valid. Please enter it again.');
+    });
+  }, [kioskKey]);
+
+  function lock() {
+    socket.emit('kiosk:leave');
+    localStorage.removeItem(KEY_STORAGE);
+    setKioskKey('');
+    setStarted(false);
+  }
+
+  async function unlockWithKey(e) {
+    e.preventDefault();
+    const key = keyInput.trim();
+    setChecking(true);
+    setKeyError('');
+    try {
+      await api('/admin/status', { adminKey: key });
+      localStorage.setItem(KEY_STORAGE, key);
+      setKioskKey(key);
+      setKeyInput('');
+      start(); // the submit click also unlocks sound
+    } catch (err) {
+      setKeyError(err.status === 401 ? 'That admin key is not correct.' : err.message);
+    } finally {
+      setChecking(false);
+    }
+  }
 
   useEffect(() => {
     const onEvent = (e) => {
@@ -313,6 +353,9 @@ export default function Kiosk() {
           <button className="k-icon-btn" onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})} title="Full screen" aria-label="Full screen">
             <Icon name="maximize" />
           </button>
+          <button className="k-icon-btn" onClick={lock} title="Lock kiosk (forget the key on this device)" aria-label="Lock kiosk">
+            <Icon name="lock" />
+          </button>
         </div>
       </header>
 
@@ -346,16 +389,38 @@ export default function Kiosk() {
         </div>
       </footer>
 
-      {!started && (
+      {(!started || !kioskKey) && (
         <div className="k-start">
-          <div className="k-start-card">
-            <span className="brand-mark" style={{ width: 64, height: 64, borderRadius: 18 }}><Icon name="car" size={34} /></span>
-            <h1>SmartPark Gate Kiosk</h1>
-            <p>Press start to switch on voice announcements and go full screen. (Browsers only allow sound after a click.)</p>
-            <button className="k-start-btn" onClick={start} autoFocus>
-              <Icon name="play" size={24} /> Start kiosk
-            </button>
-          </div>
+          {kioskKey ? (
+            <div className="k-start-card">
+              <span className="brand-mark" style={{ width: 64, height: 64, borderRadius: 18 }}><Icon name="car" size={34} /></span>
+              <h1>SmartPark Gate Kiosk</h1>
+              <p>Press start to switch on voice announcements and go full screen. (Browsers only allow sound after a click.)</p>
+              <button className="k-start-btn" onClick={start} autoFocus>
+                <Icon name="play" size={24} /> Start kiosk
+              </button>
+            </div>
+          ) : (
+            <form className="k-start-card" onSubmit={unlockWithKey}>
+              <span className="brand-mark" style={{ width: 64, height: 64, borderRadius: 18 }}><Icon name="lock" size={30} /></span>
+              <h1>SmartPark Gate Kiosk</h1>
+              <p>Staff only. Enter the admin key once to unlock this screen. It is remembered on this device until you press Lock.</p>
+              <input
+                className="k-key-input"
+                type="password"
+                value={keyInput}
+                onChange={(e) => setKeyInput(e.target.value)}
+                placeholder="Admin key"
+                aria-label="Admin key"
+                autoComplete="current-password"
+                autoFocus
+              />
+              {keyError && <p className="k-key-error" role="alert">{keyError}</p>}
+              <button className="k-start-btn" type="submit" disabled={checking || !keyInput.trim()}>
+                <Icon name="play" size={24} /> {checking ? 'Checking…' : 'Unlock and start'}
+              </button>
+            </form>
+          )}
         </div>
       )}
     </div>

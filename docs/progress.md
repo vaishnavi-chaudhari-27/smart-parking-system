@@ -87,6 +87,7 @@
     8. Admin "Mark exited" for a car that left without a scan. Also: the bridge queues ESP32 events while offline, and the buzzer state is re-sent on reconnect or ESP32 reboot.
   - Also: the slot card shows a started-but-unused booking as "next", and the kiosk stays silent when an alarm clears because the car drove out.
   - Tests: server 90/90, bridge 18/18. Browser replay of the user's story: after the exit, slot 1 shows OCCUPIED with no alarm, then AVAILABLE once the sensor clears.
+- **Kiosk protected (13 Dec 2026, user request):** `/kiosk` asks for `ADMIN_KEY`, and the server only lets a kiosk join the live room (camera frames, gate events) with the key. The key is remembered on the kiosk device (localStorage) until Lock. Tests: server 91/91 (new: a kiosk without the key receives no frames or events); browser check of locked, wrong key, unlocked, reload and Lock.
 
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.

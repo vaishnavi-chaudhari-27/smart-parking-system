@@ -80,7 +80,7 @@ describe('gateway namespace', () => {
     const bridge = await onlineBridge();
     const kiosk = open();
     await connected(kiosk);
-    kiosk.emit('kiosk:join');
+    kiosk.emit('kiosk:join', { key: config.adminKey });
 
     const b = await parking.createBooking(bookingInput({ name: 'Priya Patil', slot: 2 }));
     const driver = open();
@@ -107,7 +107,7 @@ describe('gateway namespace', () => {
     const bridge = await onlineBridge();
     const kiosk = open();
     await connected(kiosk);
-    kiosk.emit('kiosk:join');
+    kiosk.emit('kiosk:join', { key: config.adminKey });
     const b = await parking.createBooking(bookingInput({ slot: 1 }));
     const driver = open();
     await connected(driver);
@@ -139,12 +139,27 @@ describe('gateway namespace', () => {
     expect(await offline).toMatchObject({ bridgeOnline: false, espOnline: false });
   });
 
+  it('kiosk:join needs the admin key: without it no camera frames or gate events', async () => {
+    const bridge = await onlineBridge();
+    const intruder = open();
+    await connected(intruder);
+    expect(await intruder.emitWithAck('kiosk:join', { key: 'wrong' })).toEqual({ ok: false });
+    expect(await intruder.emitWithAck('kiosk:join')).toEqual({ ok: false });
+    let got = 0;
+    intruder.on('kiosk:frame', () => got++);
+    intruder.on('kiosk:event', () => got++);
+    await bridge.emitWithAck('gw:frame', { jpg: Buffer.from([0xff, 0xd8, 0xff, 0xd9]), w: 640, h: 480, boxes: [] });
+    await bridge.emitWithAck('gw:scan', { token: 'bad.token.value' }); // kiosk DENIED event
+    await new Promise((r) => setTimeout(r, 200));
+    expect(got).toBe(0);
+  });
+
   it('relays camera frames to kiosks, and asks for them only while a kiosk is open', async () => {
     const bridge = await onlineBridge();
     const kiosk = open();
     await connected(kiosk);
     const on = next(bridge, 'gw:stream', (d) => d.on === true);
-    kiosk.emit('kiosk:join');
+    kiosk.emit('kiosk:join', { key: config.adminKey });
     await on;
 
     const frame = next(kiosk, 'kiosk:frame');

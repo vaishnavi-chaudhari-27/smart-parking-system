@@ -16,8 +16,19 @@ export function setupSockets(io) {
   io.on('connection', (socket) => {
     // Register listeners synchronously first: anything awaited before this point would
     // let early client messages (e.g. kiosk:join sent on connect) arrive with no listener.
-    socket.on('kiosk:join', () => {
-      socket.join(ROOMS.kiosk);
+    // The kiosk room carries the live gate camera and drivers' first names: admin key required.
+    socket.on('kiosk:join', (...args) => {
+      const ack = typeof args.at(-1) === 'function' ? args.pop() : null; // works with or without a payload
+      const ok = isAdminKey(args[0]?.key);
+      if (ok) {
+        socket.join(ROOMS.kiosk);
+        gateway.updateStreamDemand(kioskViewerCount());
+      }
+      ack?.({ ok });
+    });
+
+    socket.on('kiosk:leave', () => {
+      socket.leave(ROOMS.kiosk);
       gateway.updateStreamDemand(kioskViewerCount());
     });
 
