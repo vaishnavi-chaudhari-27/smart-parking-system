@@ -37,7 +37,7 @@ Checked: 13 Dec 2026, on the development laptop.
 ## Decisions and updates after Phase 0
 
 - **Node:** the laptop keeps Node 25. All code targets **Node 22.13+** (the VPS runs v22.13.0): `engines` is set in both `package.json` files and the root has `.nvmrc` = 22. Every installed package was checked and supports Node 22.13. The test suite will also be run under Node 22 before deployment.
-- **arduino-cli 1.6.0** installed with winget (`C:\Program Files\Arduino CLI`), with the `esp32:esp32` core and the `ESP32Servo` library.
+- **arduino-cli 1.6.0** installed with winget (`C:\Program Files\Arduino CLI`), with the `ESP32Servo` library (the `esp32:esp32` core is pending, see below).
 - **Bridge venv** (`bridge/venv`, Python 3.14.10): opencv-python 5.1.0.95, pyserial 3.5, python-socketio 5.19.1, websocket-client 1.9.2, python-dotenv 1.2.4, pyzbar 0.1.9.
   - `pyzbar` **cannot load** `libzbar-64.dll` because the Microsoft Visual C++ 2013 runtime is missing. `cv2.QRCodeDetector` works and is the fallback. Whether to install the VC++ 2013 runtime gets decided in Phase 5 after a real C270 test.
 - **Atlas:** the first attempt failed with `bad auth`. After the user reset the database-user password, the connection to `parking_dev` works (13 Dec 2026).

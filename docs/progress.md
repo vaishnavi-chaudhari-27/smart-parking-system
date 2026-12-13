@@ -19,7 +19,7 @@
   - `client/`: Vite 8 + React 19 + react-router 7, routes `/`, `/kiosk`, `/admin` (placeholders). Dev server and production build verified.
   - `bridge/`: venv + requirements installed. OpenCV QR works, pyzbar DLL missing (fallback planned).
   - `server/.env` (parking_dev, random secrets) and `bridge/.env` (same gateway token) created, not committed.
-  - arduino-cli + ESP32 core + ESP32Servo installed.
+  - arduino-cli 1.6.0 + ESP32Servo installed (ESP32 core: pending, user installs it).
   - `docs/RUNBOOK.md`, `README.md`.
 
 ### Hardware
