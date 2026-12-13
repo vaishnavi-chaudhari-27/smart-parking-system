@@ -108,3 +108,10 @@
 - Kiosk no longer shows the masked vehicle number (user decision, 13 Dec 2026); first name only.
 - Wrong-slot rule changed from `context.md` (line 313) on the user's request (13 Dec 2026): a car with no booking inside is OCCUPIED (admin log UNKNOWN_CAR), not WRONG_SLOT. See `docs/booking_rules.md`.
 - `context.md` is authoritative. The PDF (logic-level converter, hotspot/offline, 30 cm jumpers) and the temporary circuit diagram are older or illustrative.
+
+## 13 Dec 2026: B1 rail check PASS
+- Shield 3-pin rows are printed S / V / G with S on the outer edge and G next to the ESP32 (B1 diagram updated to match).
+- Flashed bench-0.2. Loose probe reads 0. VP-row V pin (TP-A) = 5 V, so JUMP on V+5V works.
+- 2x4 power block: right column top two = 5 V, bottom two = 3.3 V; left column = GND. Details in docs/wiring_notes.md.
+- Diagram: docs/wiring/B1_rail_check.png.
+- [GATE] Next: B2 buzzer (needs the B2 diagram first).
