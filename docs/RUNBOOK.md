@@ -118,6 +118,6 @@ If the upload says "Failed to connect", hold the **BOOT** button on the ESP32 wh
 |---|---|
 | Server prints `bad auth : authentication failed` | Wrong Atlas database-user password in `MONGODB_URI`. Reset it in Atlas, then Database Access. |
 | Server hangs then `Server selection timed out` | Laptop IP not on the Atlas Network Access list. |
-| No COM port when the ESP32 is plugged in | Charge-only USB cable, or the CP210x driver is missing. |
+| No COM port when the ESP32 is plugged in | Charge-only USB cable, or the CP210x driver is missing (Device Manager shows "CP2102" with a warning). Install the Silicon Labs "CP210x Universal Windows Driver": right-click silabser.inf, Install. On this laptop the ESP32 is COM3. |
 | Kiosk is silent | Press "Start kiosk" once; check laptop volume. |
 | QR is not read | Raise phone brightness, hold 10-20 cm from the camera, avoid glare, hold still ~1 s. |

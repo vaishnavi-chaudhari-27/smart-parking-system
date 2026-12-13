@@ -22,13 +22,16 @@
   - arduino-cli + ESP32 core + ESP32Servo installed.
   - `docs/RUNBOOK.md`, `README.md`.
 
+### Hardware
+- B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
+- Pending: flash the B0 sketch once the ESP32 core download finishes.
+
 ### Blocked
 - **Atlas login fails** (`bad auth`). The user must reset the database-user password in Atlas and update `.env.local`, then the connection is re-tested.
 
 ### User must do next ([HUMAN])
 1. Fix the Atlas database-user credentials (see the chat instructions).
-2. Plug the bare ESP32 into the laptop with the USB-C data cable for test B0 (details in chat).
-3. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
+2. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
 
 ### Next ([AUTO])
 - Re-test Atlas, then Phase 2 (backend core).
