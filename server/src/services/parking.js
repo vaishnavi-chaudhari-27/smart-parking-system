@@ -183,6 +183,18 @@ export function tokenFor(b) {
   return createToken(String(b._id), b.qrNonce, config.qrSecret);
 }
 
+// The QR picture of a token never changes, so render each one once (rendering takes a few ms).
+const qrImages = new Map();
+async function qrImage(token) {
+  let url = qrImages.get(token);
+  if (!url) {
+    url = await QRCode.toDataURL(token, { width: 320, margin: 2, errorCorrectionLevel: 'M' });
+    if (qrImages.size >= 200) qrImages.delete(qrImages.keys().next().value); // forget the oldest
+    qrImages.set(token, url);
+  }
+  return url;
+}
+
 export async function bookingView(b, { withQr = true } = {}) {
   const start = new Date(b.startAt).getTime();
   const end = new Date(b.endAt).getTime();
@@ -216,7 +228,7 @@ export async function bookingView(b, { withQr = true } = {}) {
   };
   if (withQr && ACTIVE.includes(b.status)) {
     view.qrToken = tokenFor(b);
-    view.qrDataUrl = await QRCode.toDataURL(view.qrToken, { width: 320, margin: 2, errorCorrectionLevel: 'M' });
+    view.qrDataUrl = await qrImage(view.qrToken);
   }
   return view;
 }
@@ -352,10 +364,11 @@ export function resetScanMemory() {
   buzzerSilenced = false;
 }
 
+// Speed rule for scans: tell the gate and the kiosk first, write the log afterwards.
 async function deny(source, reason, booking = null, text = DENY_TEXT[reason]) {
   const bookingId = booking ? String(booking._id) : null;
-  await logEvent(source, 'SCAN_DENIED', { reason, bookingId });
   emitKiosk({ type: 'DENIED', reason, text, name: booking ? firstName(booking.name) : undefined });
+  await logEvent(source, 'SCAN_DENIED', { reason, bookingId });
   return { result: 'DENIED', reason, bookingId };
 }
 
@@ -373,7 +386,6 @@ async function startGateAction(booking, action, source) {
 
   const cmd = gateway.sendCommand('GATE:OPEN');
   const name = firstName(booking.name);
-  await logEvent(source, action === 'ENTRY' ? 'SCAN_ENTRY' : 'SCAN_EXIT', { bookingId, slot: booking.slot, commandDelivered: cmd.delivered });
   if (action === 'ENTRY') {
     emitKiosk({
       type: 'WELCOME', name, slot: booking.slot, vehicle: maskVehicle(booking.vehicleNo), endAt: booking.endAt,
@@ -389,6 +401,7 @@ async function startGateAction(booking, action, source) {
     });
   }
   await pushBooking(updated);
+  await logEvent(source, action === 'ENTRY' ? 'SCAN_ENTRY' : 'SCAN_EXIT', { bookingId, slot: booking.slot, commandDelivered: cmd.delivered });
   return { result: action, bookingId, slot: booking.slot };
 }
 
@@ -426,8 +439,10 @@ export function handleScan(token, { source = 'gateway' } = {}) {
         }
         if (nowMs >= new Date(booking.endAt).getTime()) return deny(source, 'BOOKING_EXPIRED', booking);
         // The previous car may still be in the slot (overstay): never let two cars into one slot.
-        const slot = await Slot.findOne({ number: booking.slot });
-        const otherInside = await Booking.exists({ slot: booking.slot, status: 'INSIDE', _id: { $ne: booking._id } });
+        const [slot, otherInside] = await Promise.all([
+          Slot.findOne({ number: booking.slot }),
+          Booking.exists({ slot: booking.slot, status: 'INSIDE', _id: { $ne: booking._id } }),
+        ]);
         if (slot?.sensorOccupied || otherInside) {
           return deny(source, 'SLOT_NOT_FREE', booking, `Slot ${booking.slot} is not free yet. Please wait a moment.`);
         }
@@ -484,6 +499,8 @@ async function completeGateAction(action, source) {
   }
   await pending.save();
 
+  // Driver page first (status changes at once), then the log, then slots.
+  await pushBooking(pending);
   const bookingId = String(pending._id);
   await logEvent(source, action === 'ENTRY' ? 'ENTRY_DONE' : 'EXIT_DONE', {
     bookingId, slot: pending.slot, ...(action === 'EXIT' ? { overstayMin: pending.overstayMin, extraAmount: pending.extraAmount } : {}),
@@ -491,7 +508,6 @@ async function completeGateAction(action, source) {
   if (action === 'EXIT' && pending.extraAmount > 0) {
     await logEvent(source, 'OVERSTAY_CHARGED', { bookingId, minutes: pending.overstayMin, amount: pending.extraAmount, mock: true });
   }
-  await pushBooking(pending);
   await refreshSlots(source, { broadcast: true });
   return { ok: true, bookingId, status: pending.status };
 }

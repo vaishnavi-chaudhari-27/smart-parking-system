@@ -67,6 +67,12 @@
   Checks:
   - Server tests 78/78, client builds.
   - Browser screenshots of the full story (book, entry, grace, overstay ₹75 for 33 min, exit, cancel with refund): no page errors.
+- **Performance fix (13 Dec 2026, user report: kiosk status/voice late, camera laggy and blurred).** Measured causes and fixes:
+  - **Camera:** DirectShow gave the Logi C270 only 10 fps at 720p (uncompressed YUY2), which meant long exposure (blur) and stale frames. Now it uses Media Foundation with HW transforms off: opens in 0.9 s, 30 fps. The fallback is DirectShow + MJPG (15 fps). A grabber thread keeps only the newest frame, and the loop runs at 29 frames/s with decoding.
+  - **Kiosk preview:** 960 px, JPEG q80, 15 fps (was 480 px / 8 fps). It now really delivers 14.8 frames/s (the timing round-up bug that caused 10 fps is fixed).
+  - **Scan path:** The bridge sends the scan before saving the snapshot (saving is now in the background and prunes less often; the folder is on OneDrive). The server emits the kiosk event and the gate command before writing the log, runs the slot checks in parallel, and caches QR images. Measured: QR → server reply 135 ms; kiosk WELCOME 103 ms after the scan; DENIED 3 ms. Atlas round trip about 17 ms.
+  - **Voice:** Prefers offline voices (online "Natural" voices add 0.5-2 s), starts speaking 0.3 s into the chime instead of after it, and resumes Chrome's paused speech engine.
+  - Tests: server 78/78, bridge 17/17.
 
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.

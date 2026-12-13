@@ -1,6 +1,8 @@
 // Kiosk sound: a short WebAudio chime, then speech (en-IN, fallback en-US).
 // Browsers block audio until the first click, so unlock() must run from the "Start kiosk" button.
 // announce() cancels anything still speaking, so lines never overlap.
+// Speed: offline (local) voices are preferred. "Online/Natural" voices fetch audio from the
+// internet first, which adds 0.5-2 s before the first word. Speech starts while the chime rings.
 
 let ctx = null;
 let voice = null;
@@ -11,11 +13,15 @@ const hasSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
 function pickVoice() {
   const voices = window.speechSynthesis.getVoices();
+  const isIN = (v) => v.lang?.toLowerCase().replace('_', '-').startsWith('en-in');
+  const isEn = (v) => v.lang?.toLowerCase().startsWith('en');
+  const local = voices.filter((v) => v.localService);
   voice =
-    voices.find((v) => v.lang === 'en-IN') ||
-    voices.find((v) => v.lang?.toLowerCase().startsWith('en-in')) ||
-    voices.find((v) => v.lang === 'en-US') ||
-    voices.find((v) => v.lang?.startsWith('en')) ||
+    local.find(isIN) ||
+    local.find((v) => v.lang === 'en-US') ||
+    local.find(isEn) ||
+    voices.find(isIN) ||
+    voices.find(isEn) ||
     null;
 }
 
@@ -53,6 +59,7 @@ const CHIMES = {
 // Plays a chime and returns its length in ms.
 function chime(kind) {
   if (!ctx || muted) return 0;
+  if (ctx.state === 'suspended') ctx.resume();
   const notes = CHIMES[kind] || CHIMES.info;
   let t = ctx.currentTime + 0.02;
   for (const freq of notes) {
@@ -66,18 +73,23 @@ function chime(kind) {
     osc.connect(gain).connect(ctx.destination);
     osc.start(t);
     osc.stop(t + 0.3);
-    t += 0.16;
+    t += 0.12;
   }
-  return notes.length * 160 + 200;
+  return notes.length * 120 + 180;
 }
+
+// Speech starts this soon after the chime starts (the chime's tail overlaps the first word).
+const SPEAK_AFTER_MS = 300;
 
 export function announce(text, kind = 'info') {
   if (muted) return;
-  if (hasSpeech) window.speechSynthesis.cancel();
+  const synth = hasSpeech ? window.speechSynthesis : null;
+  if (synth && (synth.speaking || synth.pending)) synth.cancel();
   clearTimeout(pending);
-  const delay = chime(kind);
-  if (!hasSpeech || !text) return;
+  const delay = Math.min(chime(kind), SPEAK_AFTER_MS);
+  if (!synth || !text) return;
   pending = setTimeout(() => {
+    synth.resume(); // Chrome pauses speech after a long idle period
     const u = new SpeechSynthesisUtterance(text);
     if (voice) {
       u.voice = voice;
@@ -87,6 +99,6 @@ export function announce(text, kind = 'info') {
     }
     u.rate = 0.95;
     u.pitch = 1;
-    window.speechSynthesis.speak(u);
+    synth.speak(u);
   }, delay);
 }

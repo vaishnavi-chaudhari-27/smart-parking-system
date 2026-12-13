@@ -1,6 +1,7 @@
 """Camera side of the bridge: frames in, QR texts out.
 
-    RealCamera     USB webcam through OpenCV (DirectShow on Windows), reopens on failure
+    RealCamera     USB webcam through OpenCV, read by a background thread that keeps only the
+                   newest frame (no lag from queued frames); reopens on failure
     MockCamera     feeds saved QR images (--mock-camera <file|folder>) on a timer
     QrDecoder      pyzbar if it loads, otherwise OpenCV's built-in QR detector
     ScanDebouncer  the same QR is sent at most once per SCAN_DEBOUNCE_SEC
@@ -9,10 +10,15 @@
 import logging
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
-import cv2
+# Windows Media Foundation opens in about 1 s with this off; with it on, opening can hang for a minute.
+# Must be set before cv2 is imported.
+os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
+
+import cv2  # noqa: E402
 import numpy as np
 
 log = logging.getLogger("camera")
@@ -33,64 +39,101 @@ def write_image(path, frame):
     return ok
 
 
+def _configure(cap, mjpg):
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+    cap.set(cv2.CAP_PROP_FPS, 30)
+    if mjpg:  # after the size: compressed frames give 720p at more than 10 fps over USB 2
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+
 def open_capture(index):
-    """Open a webcam. DirectShow opens fast and reliably on Windows."""
-    if sys.platform == "win32":
-        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
-    else:
+    """Open a webcam at 1280x720. Returns (cap, backend name); cap may be unopened.
+
+    Windows: Media Foundation first (a Logi C270 gives 30 fps at 720p), then DirectShow with MJPG
+    (15 fps). Plain DirectShow without MJPG only gives 10 fps at 720p: long exposure = blur + lag.
+    """
+    if sys.platform != "win32":
         cap = cv2.VideoCapture(index)
-    if cap.isOpened():
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-    return cap
+        if cap.isOpened():
+            _configure(cap, mjpg=True)
+        return cap, "V4L2"
+    for backend, name, mjpg in ((cv2.CAP_MSMF, "Media Foundation", False), (cv2.CAP_DSHOW, "DirectShow", True)):
+        cap = cv2.VideoCapture(index, backend)
+        if cap.isOpened():
+            _configure(cap, mjpg)
+            ok, _ = cap.read()
+            if ok:
+                return cap, name
+        cap.release()
+    return cv2.VideoCapture(), "none"
 
 
 class RealCamera:
+    """Webcam read by a background thread. read() returns the newest frame only, so slow QR
+    decoding or streaming never makes the picture fall behind real time."""
+
     def __init__(self, index=0):
         self.index = index
-        self.cap = None
-        self._fails = 0
-        self._next_try = 0.0
-        self._warned = False
         self.name = f"webcam {index}"
+        self._cond = threading.Condition()
+        self._frame = None
+        self._seq = 0
+        self._taken = 0
+        self._running = True
+        self._thread = threading.Thread(target=self._grab_loop, name="camera", daemon=True)
+        self._thread.start()
 
-    def read(self):
-        """Return a BGR frame, or None (camera missing or a bad frame). Never raises."""
-        now = time.monotonic()
-        if self.cap is None:
-            if now < self._next_try:
-                time.sleep(0.05)
-                return None
-            self.cap = open_capture(self.index)
-            if not self.cap.isOpened():
-                self.cap.release()
-                self.cap = None
-                self._next_try = now + 3.0
-                if not self._warned:
+    def _grab_loop(self):
+        warned = False
+        while self._running:
+            cap, backend = open_capture(self.index)
+            if not cap.isOpened():
+                if not warned:
                     log.warning("camera %d not available (unplugged or used by another app). Retrying...", self.index)
-                    self._warned = True
+                    warned = True
+                time.sleep(3.0)
+                continue
+            warned = False
+            log.info("camera %d opened: %dx%d via %s", self.index,
+                     int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)), backend)
+            fails, count, t0 = 0, 0, time.monotonic()
+            while self._running:
+                try:
+                    ok, frame = cap.read()
+                except Exception:
+                    ok, frame = False, None
+                if not ok or frame is None:
+                    fails += 1
+                    if fails > 30:  # about 1-2 s without frames: reopen
+                        log.warning("camera %d stopped delivering frames, reopening", self.index)
+                        break
+                    time.sleep(0.02)
+                    continue
+                fails = 0
+                with self._cond:
+                    self._frame = frame
+                    self._seq += 1
+                    self._cond.notify_all()
+                count += 1
+                if count == 60:
+                    log.info("camera %d: %.0f fps", self.index, count / (time.monotonic() - t0))
+            cap.release()
+
+    def read(self, timeout=0.5):
+        """Return the newest frame not returned before (waits up to `timeout`), or None. Never raises."""
+        with self._cond:
+            if self._seq == self._taken:
+                self._cond.wait(timeout)
+            if self._seq == self._taken:
                 return None
-            w = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-            h = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-            log.info("camera %d opened (%dx%d)", self.index, w, h)
-            self._warned, self._fails = False, 0
-        try:
-            ok, frame = self.cap.read()
-        except Exception:
-            ok, frame = False, None
-        if ok and frame is not None:
-            self._fails = 0
-            return frame
-        self._fails += 1
-        if self._fails > 30:  # about 1-2 s of failures: reopen
-            log.warning("camera %d stopped delivering frames, reopening", self.index)
-            self.release()
-        return None
+            self._taken = self._seq
+            return self._frame
 
     def release(self):
-        if self.cap is not None:
-            self.cap.release()
-            self.cap = None
+        self._running = False
+        self._thread.join(timeout=2.0)
 
 
 class MockCamera:
@@ -188,7 +231,7 @@ class QrDecoder:
         return [t for t, _ in self.detect(frame) if t]
 
 
-def preview_frame(frame, detections, width=480, quality=70):
+def preview_frame(frame, detections, width=960, quality=80):
     """Small JPEG of the frame for the kiosk, plus the QR outlines scaled to 0..1.
 
     Returns {"jpg": bytes, "w", "h", "boxes": [{"pts", "read"}]} or None.
@@ -233,6 +276,11 @@ class SnapshotSaver:
     def __init__(self, folder, keep=200):
         self.folder = Path(folder)
         self.keep = keep
+        self._saves = 0
+
+    def save_later(self, frame, label):
+        """Save in a background thread, so a slow disk never delays the scan."""
+        threading.Thread(target=self.save, args=(frame.copy(), label), daemon=True).start()
 
     def save(self, frame, label):
         """Save frame as <YYYYmmdd-HHMMSS>_<label>.jpg. Returns the path or None."""
@@ -243,7 +291,10 @@ class SnapshotSaver:
             safe = "".join(c for c in label if c.isalnum())[:24] or "scan"
             path = self.folder / f"{time.strftime('%Y%m%d-%H%M%S')}_{safe}.jpg"
             write_image(path, frame)
-            self._prune()
+            self._saves += 1
+            # Listing 200 files is slow on OneDrive folders, so prune every keep/10 saves (20 for 200).
+            if self._saves % max(1, self.keep // 10) == 0:
+                self._prune()
             return path
         except Exception as exc:
             log.warning("snapshot not saved: %s", exc)

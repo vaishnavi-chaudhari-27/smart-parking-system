@@ -79,6 +79,7 @@ class Bridge:
         self.stream_on = False
         self._frame_in_flight = 0.0
         self._last_frame_sent = 0.0
+        self._scan_sent_at = {}  # booking id -> time the scan was sent (to log how long the server took)
 
         if args.mock_serial:
             self.link = MockEsp32(self.on_serial_line)
@@ -216,19 +217,23 @@ class Bridge:
         if not self.debouncer.should_send(token):
             return
         bid = booking_id_of(token)
-        snap = self.snapshots.save(frame, bid)
         if not self.server_ok:
             log.warning("QR %s seen, but the server is offline: not sent", bid)
             self.last_result = "Server offline"
-            return
-        log.info("QR scanned (booking %s)%s -> server", bid, f", snapshot {snap.name}" if snap else "")
-        self._emit("gw:scan", {"token": token}, callback=lambda res=None: self.on_scan_result(bid, res))
+        else:
+            # Send first: the gate, kiosk and voice react as soon as possible.
+            self._scan_sent_at[bid] = time.monotonic()
+            self._emit("gw:scan", {"token": token}, callback=lambda res=None: self.on_scan_result(bid, res))
+            log.info("QR scanned (booking %s) -> server", bid)
+        self.snapshots.save_later(frame, bid)
 
     def on_scan_result(self, bid, res):
         res = res or {}
         result, reason, slot = res.get("result"), res.get("reason"), res.get("slot")
         text = f"{result}" + (f" slot {slot}" if slot else "") + (f" ({reason})" if reason else "")
-        log.info("scan result for %s: %s", bid, text)
+        sent = self._scan_sent_at.pop(bid, None)
+        took = f" in {(time.monotonic() - sent) * 1000:.0f} ms" if sent else ""
+        log.info("scan result for %s: %s%s", bid, text, took)
         self.last_result = text
         if isinstance(self.link, MockEsp32) and result in ("ENTRY", "EXIT"):
             self.link.expect_car(result, slot)
@@ -265,7 +270,8 @@ class Bridge:
         if not (self.stream_on and self.server_ok):
             return
         now = time.monotonic()
-        if now - self._last_frame_sent < 1.0 / self.args.stream_fps:
+        # 0.85: the camera loop ticks every ~33 ms, so an exact 66.7 ms wait would round up to 100 ms (10 fps).
+        if now - self._last_frame_sent < 0.85 / self.args.stream_fps:
             return
         if self._frame_in_flight and now - self._frame_in_flight < 2.0:
             return  # previous frame not confirmed yet: skip this one (slow network)
@@ -334,10 +340,10 @@ def parse_args(argv=None):
     p.add_argument("--mock-camera-every", type=float, default=25.0, metavar="SEC", help="mock camera: show the next QR every SEC seconds")
     p.add_argument("--no-camera", action="store_true", help="run without any camera")
     p.add_argument("--show", action="store_true", help="also show a local camera window (the kiosk shows the camera anyway)")
-    p.add_argument("--stream-fps", type=float, default=float(env("KIOSK_STREAM_FPS", "8") or 0), metavar="N",
-                   help="camera preview frames per second sent to the kiosk (0 = off, default 8)")
-    p.add_argument("--stream-width", type=int, default=int(env("KIOSK_STREAM_WIDTH", "480") or 480), metavar="PX",
-                   help="width of the kiosk preview in pixels (default 480)")
+    p.add_argument("--stream-fps", type=float, default=float(env("KIOSK_STREAM_FPS", "15") or 0), metavar="N",
+                   help="camera preview frames per second sent to the kiosk (0 = off, default 15)")
+    p.add_argument("--stream-width", type=int, default=int(env("KIOSK_STREAM_WIDTH", "960") or 960), metavar="PX",
+                   help="width of the kiosk preview in pixels (default 960)")
     p.add_argument("--verbose", action="store_true", help="also print raw serial lines")
     args = p.parse_args(argv)
     args.token = env("GATEWAY_TOKEN", "")
