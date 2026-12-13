@@ -53,6 +53,11 @@ adminRouter.post('/buzzer/off', async (req, res) => {
   res.json(await parking.adminBuzzerOff());
 });
 
+// The car left without an exit scan (dead phone, gate opened by hand): complete it and bill overstay.
+adminRouter.post('/bookings/:id/complete', async (req, res) => {
+  res.json(await parking.adminCompleteBooking(req.params.id));
+});
+
 // --- Simulator: calls the exact same handlers as the real gateway events. ---
 
 function requireSimulator(req, res, next) {

@@ -40,6 +40,7 @@ const DENY_TEXT = {
   TOO_EARLY: 'Too early. Entry opens 5 minutes before your booking starts.',
   SLOT_NOT_FREE: 'Your slot is not free yet. Please wait a moment.',
   GATE_OFFLINE: 'The gate is offline. Please wait.',
+  GATE_BUSY: 'Please wait. The gate is busy with another car.',
   SLOT_STILL_OCCUPIED: 'Your slot still shows a car. Please check and try again.',
 };
 
@@ -71,8 +72,11 @@ function blockedFrom(b) {
 
 function blockedUntil(b, nowMs) {
   const end = new Date(b.endAt).getTime();
-  // A car still inside keeps its slot until it actually leaves (overstay).
-  return (b.status === 'INSIDE' ? Math.max(end, nowMs) : end) + bufferMs();
+  if (b.status !== 'INSIDE') return end + bufferMs();
+  // A car still inside keeps its slot until it actually leaves. Once it is past its end time we
+  // assume it stays at least one more overstay block (15 min), so nobody books the slot for "now".
+  const staysUntil = nowMs < end ? end : nowMs + config.overstayBlockMin * 60000;
+  return staysUntil + bufferMs();
 }
 
 async function findConflict(slot, startAt, endAt, nowMs) {
@@ -103,7 +107,8 @@ export async function getSlots() {
   return slots.map((s) => {
     const mine = active.filter((b) => b.slot === s.number);
     const current = mine.find((b) => String(b._id) === String(s.currentBooking)) || null;
-    const next = mine.find((b) => b.status === 'BOOKED' && b !== current && new Date(b.startAt).getTime() > nowMs) || null;
+    // Next = the earliest booking not yet used (its start may have passed while another car overstays).
+    const next = mine.find((b) => b.status === 'BOOKED' && b !== current && new Date(b.endAt).getTime() > nowMs) || null;
     return { number: s.number, status: s.status, updatedAt: s.updatedAt, current: windowOf(current), next: windowOf(next) };
   });
 }
@@ -122,6 +127,12 @@ async function refreshSlots(source, { broadcast = false } = {}) {
   const slots = await Slot.find().sort({ number: 1 });
   const active = await Booking.find({ status: { $in: ACTIVE } });
   const inside = active.filter((b) => b.status === 'INSIDE');
+  // Cars that came in through the gate but are not in their own slot (their slot's sensor is free).
+  // Only such a car can be "in the wrong slot". A car seen while nobody is missing is not a
+  // wrong slot: it is a sensor still clearing after an exit, or a car without a booking (admin log).
+  const unparked = inside.filter(
+    (b) => b.pendingAction !== 'EXIT' && !slots.find((s) => s.number === b.slot)?.sensorOccupied
+  );
   const transitions = [];
 
   for (const slot of slots) {
@@ -131,13 +142,19 @@ async function refreshSlots(source, { broadcast = false } = {}) {
     );
     const current = insideHere || windowNow || null;
     let status;
-    if (slot.sensorOccupied) status = insideHere ? 'OCCUPIED' : 'WRONG_SLOT';
+    // A slot can only become WRONG_SLOT at the moment a car arrives in it (or stay WRONG_SLOT).
+    // A car that was already sitting there (unknown car, sensor still clearing) stays OCCUPIED,
+    // even when another car drives in or out meanwhile.
+    const canTurnWrong = slot.status !== 'OCCUPIED';
+    if (slot.sensorOccupied) status = insideHere || unparked.length === 0 || !canTurnWrong ? 'OCCUPIED' : 'WRONG_SLOT';
     else status = current ? 'RESERVED' : 'AVAILABLE';
 
     const currentBooking = current ? current._id : null;
     if (status !== slot.status || String(currentBooking) !== String(slot.currentBooking)) {
       await Slot.updateOne({ _id: slot._id }, { $set: { status, currentBooking } });
-      if (status !== slot.status) transitions.push({ number: slot.number, from: slot.status, to: status });
+      if (status !== slot.status) {
+        transitions.push({ number: slot.number, from: slot.status, to: status, unknownCar: status === 'OCCUPIED' && !insideHere });
+      }
     }
   }
 
@@ -146,30 +163,32 @@ async function refreshSlots(source, { broadcast = false } = {}) {
 
   for (const t of transitions) {
     if (t.to === 'WRONG_SLOT') {
-      // The car that is not in its own slot: an INSIDE booking whose slot sensor is free.
-      const candidates = inside.filter((b) => !fresh.find((s) => s.number === b.slot)?.sensorOccupied);
-      const target = candidates.length === 1 ? candidates[0] : inside.length === 1 ? inside[0] : null;
+      // The car that is not in its own slot. With two such cars we cannot tell which one it is.
+      const target = unparked.length === 1 ? unparked[0] : null;
       const text = target
         ? `Wrong slot. Please move to slot ${target.slot}.`
-        : `Wrong slot. Slot ${t.number} is not booked for this car.`;
+        : 'Wrong slot. Please park in the slot shown on your pass.';
       await logEvent(source, 'WRONG_SLOT', { slot: t.number, correctSlot: target?.slot ?? null, bookingId: target ? String(target._id) : null });
       emitKiosk({ type: 'WRONG_SLOT', slot: t.number, correctSlot: target?.slot ?? null, name: target ? firstName(target.name) : undefined, text });
       if (target) await pushBooking(target, { alert: { type: 'WRONG_SLOT', slot: t.number, correctSlot: target.slot } });
     } else if (t.from === 'WRONG_SLOT') {
       await logEvent(source, 'WRONG_SLOT_CLEARED', { slot: t.number });
       if (wrongSlots.length === 0) {
-        emitKiosk({ type: 'WRONG_SLOT_CLEARED', slot: t.number, text: 'Thank you.' });
+        // Said only when the driver moved the car; not when the alarm ended because the car drove out.
+        const moved = t.to !== 'OCCUPIED' || !t.unknownCar;
+        emitKiosk({ type: 'WRONG_SLOT_CLEARED', slot: t.number, text: moved ? 'Thank you.' : '', silent: !moved });
         for (const b of inside) await pushBooking(b, { alert: null });
       }
     } else {
       await logEvent(source, 'SLOT_STATUS', { slot: t.number, from: t.from, to: t.to });
     }
+    if (t.unknownCar) await logEvent(source, 'UNKNOWN_CAR', { slot: t.number }); // seen, but no booking is inside
   }
 
   // Buzzer follows the wrong-slot condition.
   if (wrongSlots.length === 0) buzzerSilenced = false;
   const wantBuzzer = wrongSlots.length > 0 && !buzzerSilenced;
-  if (wantBuzzer !== gateway.getStatus().buzzer) {
+  if (wantBuzzer !== gateway.getStatus().buzzer || gateway.buzzerNeedsResend()) {
     gateway.sendCommand(wantBuzzer ? 'BUZZ:ON' : 'BUZZ:OFF');
   }
 
@@ -374,11 +393,15 @@ async function deny(source, reason, booking = null, text = DENY_TEXT[reason]) {
 
 async function startGateAction(booking, action, source) {
   if (source !== 'sim' && !gateway.isGateOnline()) return deny(source, 'GATE_OFFLINE', booking);
+  // One car at a time: while the gate is busy with another car, a second "Welcome" would be a lie.
+  if (await Booking.exists({ pendingAction: { $ne: null }, _id: { $ne: booking._id } })) {
+    return deny(source, 'GATE_BUSY', booking);
+  }
 
   const fromStatus = action === 'ENTRY' ? 'BOOKED' : 'INSIDE';
   const updated = await Booking.findOneAndUpdate(
     { _id: booking._id, status: fromStatus, pendingAction: null },
-    { $set: { pendingAction: action } },
+    { $set: { pendingAction: action, pendingAt: new Date(), ...(action === 'EXIT' ? { exitScanAt: clock.now() } : {}) } },
     { returnDocument: 'after' }
   );
   const bookingId = String(booking._id);
@@ -444,12 +467,14 @@ export function handleScan(token, { source = 'gateway' } = {}) {
           Booking.exists({ slot: booking.slot, status: 'INSIDE', _id: { $ne: booking._id } }),
         ]);
         if (slot?.sensorOccupied || otherInside) {
+          if (!booking.slotBlocked) await Booking.updateOne({ _id: booking._id }, { $set: { slotBlocked: true } });
           return deny(source, 'SLOT_NOT_FREE', booking, `Slot ${booking.slot} is not free yet. Please wait a moment.`);
         }
         return startGateAction(booking, 'ENTRY', source);
       }
       case 'INSIDE': {
-        if (booking.entryAt && nowMs - new Date(booking.entryAt).getTime() < config.minStaySec * 1000) {
+        const enteredReal = new Date(booking.entryRealAt || booking.entryAt).getTime();
+        if (booking.entryAt && Date.now() - enteredReal < config.minStaySec * 1000) {
           return { result: 'IGNORED', reason: 'TOO_SOON_AFTER_ENTRY', bookingId };
         }
         if (config.strictExitCheck) {
@@ -476,6 +501,7 @@ async function completeGateAction(action, source) {
     if (opposite) {
       const expected = opposite.pendingAction;
       opposite.pendingAction = null;
+      opposite.pendingAt = null;
       await opposite.save();
       await logEvent(source, 'GATE_DIRECTION_MISMATCH', { expected, got: action, bookingId: String(opposite._id) });
       await pushBooking(opposite);
@@ -487,14 +513,15 @@ async function completeGateAction(action, source) {
   }
 
   if (action === 'ENTRY') {
-    Object.assign(pending, { status: 'INSIDE', entryAt: now, pendingAction: null });
+    Object.assign(pending, { status: 'INSIDE', entryAt: now, entryRealAt: new Date(), pendingAction: null, pendingAt: null });
   } else {
-    const extra = overstayCharge(pending.endAt, now, {
+    const billedTo = pending.exitScanAt || now; // same amount the kiosk announced at the scan
+    const extra = overstayCharge(pending.endAt, billedTo, {
       ratePerHour: config.ratePerHour, bufferMin: config.bufferMin, blockMin: config.overstayBlockMin,
     });
     Object.assign(pending, {
-      status: 'COMPLETED', exitAt: now, pendingAction: null,
-      overstayMin: overstayMinutes(pending.endAt, now), extraAmount: extra,
+      status: 'COMPLETED', exitAt: now, pendingAction: null, pendingAt: null,
+      overstayMin: overstayMinutes(pending.endAt, billedTo), extraAmount: extra,
     });
   }
   await pending.save();
@@ -512,6 +539,51 @@ async function completeGateAction(action, source) {
   return { ok: true, bookingId, status: pending.status };
 }
 
+// The gate did not let the car through: clear the pending action so the QR works again.
+async function clearPendingActions(source, logType, title, sub, text) {
+  const pending = await Booking.find({ pendingAction: { $ne: null } });
+  await Booking.updateMany({ _id: { $in: pending.map((b) => b._id) } }, { $set: { pendingAction: null, pendingAt: null } });
+  await logEvent(source, logType, { bookingIds: pending.map((b) => String(b._id)) });
+  emitKiosk({ type: 'TIMEOUT', title, sub, text });
+  for (const b of pending) {
+    b.pendingAction = null;
+    await pushBooking(b);
+  }
+  return { ok: true, cleared: pending.length };
+}
+
+// Admin: the car left without an exit scan (e.g. dead phone, gate opened by hand).
+// Completes the booking and bills overstay exactly like a normal exit.
+export function adminCompleteBooking(id) {
+  return serialized(async () => {
+    assertObjectId(id);
+    const booking = await Booking.findById(id);
+    if (!booking) throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
+    if (booking.status !== 'INSIDE') {
+      throw new AppError(409, 'NOT_INSIDE', 'Only a booking whose car is inside can be marked as exited.');
+    }
+    const now = clock.now();
+    const extra = overstayCharge(booking.endAt, now, {
+      ratePerHour: config.ratePerHour, bufferMin: config.bufferMin, blockMin: config.overstayBlockMin,
+    });
+    Object.assign(booking, {
+      status: 'COMPLETED', exitAt: now, pendingAction: null, pendingAt: null,
+      overstayMin: overstayMinutes(booking.endAt, now), extraAmount: extra,
+    });
+    await booking.save();
+    await pushBooking(booking);
+    await logEvent('admin', 'ADMIN_MARKED_EXITED', { bookingId: id, slot: booking.slot, extraAmount: extra });
+    await refreshSlots('admin', { broadcast: true });
+    return bookingView(booking, { withQr: false });
+  });
+}
+
+// Bridge (re)connected or ESP32 rebooted: the buzzer state is unknown, so send it again.
+export function resyncHardware() {
+  gateway.markBuzzerUnknown();
+  return serialized(() => refreshSlots('system'));
+}
+
 export function handleGateEvent(event, { source = 'gateway' } = {}) {
   return serialized(async () => {
     switch (event) {
@@ -527,17 +599,13 @@ export function handleGateEvent(event, { source = 'gateway' } = {}) {
         return completeGateAction('ENTRY', source);
       case 'EXIT_DONE':
         return completeGateAction('EXIT', source);
-      case 'TIMEOUT': {
-        const pending = await Booking.find({ pendingAction: { $ne: null } });
-        await Booking.updateMany({ _id: { $in: pending.map((b) => b._id) } }, { $set: { pendingAction: null } });
-        await logEvent(source, 'GATE_TIMEOUT', { bookingIds: pending.map((b) => String(b._id)) });
-        emitKiosk({ type: 'TIMEOUT', text: 'No vehicle detected. The gate has closed. Please scan again.' });
-        for (const b of pending) {
-          b.pendingAction = null;
-          await pushBooking(b);
-        }
-        return { ok: true, cleared: pending.length };
-      }
+      case 'TIMEOUT':
+        return clearPendingActions(source, 'GATE_TIMEOUT', 'No vehicle detected', 'The gate has closed. Please scan your QR again.',
+          'No vehicle detected. The gate has closed. Please scan again.');
+      // The ESP32 refused GATE:OPEN (its host watchdog tripped): the car is still outside.
+      case 'REFUSED':
+        return clearPendingActions(source, 'GATE_REFUSED', 'Gate could not open', 'Please scan your QR again.',
+          'The gate could not open. Please scan your QR again.');
       default:
         throw new AppError(400, 'UNKNOWN_GATE_EVENT', `Unknown gate event: ${event}`);
     }
@@ -554,7 +622,7 @@ export function handleSlotEvent(slotNumber, occupied, distCm = null, { source = 
     const dist = Number.isFinite(Number(distCm)) && distCm !== null ? Number(distCm) : null;
     await Slot.updateOne({ number }, { $set: { sensorOccupied: Boolean(occupied), lastDistanceCm: dist } });
     await logEvent(source, 'SLOT_SENSOR', { slot: number, occupied: Boolean(occupied), distCm: dist });
-    await refreshSlots(source);
+    await refreshSlots(source); // status, buzzer, kiosk and phone alerts
     return getSlots();
   });
 }
@@ -565,11 +633,27 @@ export function handleSlotEvent(slotNumber, occupied, distCm = null, { source = 
 export function tick() {
   return serialized(async () => {
     const now = clock.now();
+    // A gate action the gate never finished (bridge or ESP32 lost mid-way) is cleared, so the
+    // QR works again and the booking can still expire. Real time: this is about the hardware.
+    const stale = await Booking.find({
+      pendingAction: { $ne: null },
+      pendingAt: { $lte: new Date(Date.now() - config.pendingTimeoutSec * 1000) },
+    });
+    for (const b of stale) {
+      await logEvent('system', 'GATE_ACTION_EXPIRED', { bookingId: String(b._id), action: b.pendingAction });
+      b.pendingAction = null;
+      b.pendingAt = null;
+      await b.save();
+      await pushBooking(b);
+    }
     const missed = await Booking.find({ status: 'BOOKED', pendingAction: null, endAt: { $lte: now } });
     for (const b of missed) {
       b.status = 'EXPIRED';
+      // Not the driver's fault if the previous car never left: full refund.
+      const blocked = b.slotBlocked || (await Booking.exists({ slot: b.slot, status: 'INSIDE', _id: { $ne: b._id } }));
+      if (blocked) b.refundAmount = b.amount;
       await b.save();
-      await logEvent('system', 'BOOKING_EXPIRED', { bookingId: String(b._id), slot: b.slot });
+      await logEvent('system', 'BOOKING_EXPIRED', { bookingId: String(b._id), slot: b.slot, refund: b.refundAmount, slotBlocked: Boolean(blocked) });
       await pushBooking(b);
     }
     await refreshSlots('system', { broadcast: missed.length > 0 });

@@ -73,6 +73,20 @@
   - **Scan path:** The bridge sends the scan before saving the snapshot (saving is now in the background and prunes less often; the folder is on OneDrive). The server emits the kiosk event and the gate command before writing the log, runs the slot checks in parallel, and caches QR images. Measured: QR → server reply 135 ms; kiosk WELCOME 103 ms after the scan; DENIED 3 ms. Atlas round trip about 17 ms.
   - **Voice:** Prefers offline voices (online "Natural" voices add 0.5-2 s), starts speaking 0.3 s into the chime instead of after it, and resumes Chrome's paused speech engine.
   - Tests: server 78/78, bridge 17/17.
+- **Logic fixes (13 Dec 2026, user report: "Wrong slot" on kiosk and phone after exiting).**
+  - **Root cause:** a car seen in a slot with no INSIDE booking was WRONG_SLOT (as `context.md` 5.x said), so a sensor still reading the car after its exit raised the alarm. The mock ESP32 also freed the booked slot instead of the slot the car was really in.
+  - **New rule** (user decision, deviates from `context.md` line 313): WRONG_SLOT only when a car arrives in a slot while a car that came in through the gate is missing from its own slot. Otherwise the slot is OCCUPIED, logged as UNKNOWN_CAR, with no alarm. The public home page shows WRONG_SLOT as Occupied.
+  - **An independent review found 8 more issues, all fixed with tests:**
+    1. One car at a time at the gate (GATE_BUSY).
+    2. The ESP32 refusing to open clears the pending action.
+    3. Stale pending actions are cleared after 60 s.
+    4. Minimum stay runs on real time (the demo clock reset no longer traps a car).
+    5. An already-occupied slot never turns WRONG_SLOT later.
+    6. An overstaying car blocks the next 15 min, and a booking blocked by it is refunded at expiry.
+    7. Overstay is billed at the exit-scan time.
+    8. Admin "Mark exited" for a car that left without a scan. Also: the bridge queues ESP32 events while offline, and the buzzer state is re-sent on reconnect or ESP32 reboot.
+  - Also: the slot card shows a started-but-unused booking as "next", and the kiosk stays silent when an alarm clears because the car drove out.
+  - Tests: server 90/90, bridge 18/18. Browser replay of the user's story: after the exit, slot 1 shows OCCUPIED with no alarm, then AVAILABLE once the sensor clears.
 
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
@@ -89,4 +103,5 @@
 - Before deploying: run the test suite under Node 22 too.
 
 ### Notes / discrepancies
+- Wrong-slot rule changed from `context.md` (line 313) on the user's request (13 Dec 2026): a car with no booking inside is OCCUPIED (admin log UNKNOWN_CAR), not WRONG_SLOT. See `docs/booking_rules.md`.
 - `context.md` is authoritative. The PDF (logic-level converter, hotspot/offline, 30 cm jumpers) and the temporary circuit diagram are older or illustrative.

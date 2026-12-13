@@ -24,7 +24,11 @@ const bookingSchema = new mongoose.Schema(
     status: { type: String, enum: BOOKING_STATUS, default: 'BOOKED' },
     qrNonce: { type: String, required: true },
     pendingAction: { type: String, enum: [null, 'ENTRY', 'EXIT'], default: null },
+    pendingAt: { type: Date, default: null }, // when the gate was told to open (real time)
     entryAt: { type: Date, default: null },
+    entryRealAt: { type: Date, default: null }, // real time of entry (minimum stay ignores the demo clock)
+    exitScanAt: { type: Date, default: null }, // when the exit QR was accepted: overstay is billed up to here
+    slotBlocked: { type: Boolean, default: false }, // entry was refused because another car was still in the slot
     exitAt: { type: Date, default: null },
 
     // Settled at exit / cancel.

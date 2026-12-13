@@ -33,6 +33,8 @@ export const config = {
   // ONE buffer for everything: entry opens bufferMin before start, leaving is free until
   // bufferMin after end, and each booking blocks its slot from start-buffer to end+buffer.
   bufferMin: num('BUFFER_MIN', 5),
+  // A gate action not finished by the gate in this time is cleared (the ESP32 itself times out after 10 s).
+  pendingTimeoutSec: num('PENDING_TIMEOUT_SEC', 60),
   overstayBlockMin: num('OVERSTAY_BLOCK_MIN', 15), // overstay is charged per started block
   // Time zone used for times written in kiosk/driver messages (e.g. "entry opens at 9:55 am").
   timeZone: process.env.TIME_ZONE || 'Asia/Kolkata',

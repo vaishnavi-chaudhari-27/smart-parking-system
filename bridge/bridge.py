@@ -33,6 +33,8 @@ NS = "/gateway"
 HB_EVERY_SEC = 2.0
 ESP_SILENT_SEC = 6.0  # no line from the ESP32 for this long = ESP32 offline
 ACK_TIMEOUT_SEC = 3.0
+OFFLINE_QUEUE_MAX = 50  # ESP32 events kept while the server is unreachable, replayed on reconnect
+OFFLINE_QUEUE_SEC = 120.0  # older ones are dropped (the server has moved on by then)
 
 log = logging.getLogger("bridge")
 
@@ -80,6 +82,7 @@ class Bridge:
         self._frame_in_flight = 0.0
         self._last_frame_sent = 0.0
         self._scan_sent_at = {}  # booking id -> time the scan was sent (to log how long the server took)
+        self._offline_events = deque(maxlen=OFFLINE_QUEUE_MAX)  # (time, event) not delivered yet
 
         if args.mock_serial:
             self.link = MockEsp32(self.on_serial_line)
@@ -106,6 +109,7 @@ class Bridge:
             self._last_connect_error = None
             log.info("connected to server %s", self.args.server)
             self._send_hb()
+            self._replay_offline_events()
 
         @sio.on("disconnect", namespace=NS)
         def _disconnect(*_):
@@ -209,8 +213,22 @@ class Bridge:
             return
         if evt["type"] != "HB":
             log.info("ESP32 -> %s", line)
-        if not self._emit("gw:event", evt) and evt["type"] != "HB":
-            log.warning("server offline: event not delivered (%s)", line)
+        if evt["type"] == "HB":
+            self._emit("gw:event", evt)
+        elif not self._emit("gw:event", evt):
+            # e.g. ENTRY_DONE or a slot change while the link is down: keep it, send it on reconnect.
+            self._offline_events.append((time.monotonic(), evt))
+            log.warning("server offline: event queued (%s)", line)
+
+    def _replay_offline_events(self):
+        now = time.monotonic()
+        sent = 0
+        while self._offline_events:
+            at, evt = self._offline_events.popleft()
+            if now - at <= OFFLINE_QUEUE_SEC and self._emit("gw:event", evt):
+                sent += 1
+        if sent:
+            log.info("replayed %d ESP32 event(s) queued while the server was offline", sent)
 
     # ---------------- camera ----------------
     def on_qr(self, token, frame):

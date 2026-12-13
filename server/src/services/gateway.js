@@ -13,6 +13,7 @@ const state = {
   espOnline: false,
   gateState: 'UNKNOWN', // OPEN | CLOSED | UNKNOWN
   buzzer: false,
+  buzzerSynced: true, // false when the last buzzer command did not reach the ESP32
   lastBridgeHb: 0,
   lastEspHb: 0,
 };
@@ -78,12 +79,24 @@ export function sendCommand(cmd) {
   if (cmd === 'BUZZ:ON') state.buzzer = true;
   if (cmd === 'BUZZ:OFF') state.buzzer = false;
   if (state.buzzer !== buzzerBefore) emitGatewayStatus(getStatus());
-  if (!gatewayNs || connectedBridges() === 0) {
+  const delivered = Boolean(gatewayNs) && connectedBridges() > 0;
+  if (cmd.startsWith('BUZZ:')) state.buzzerSynced = delivered;
+  if (!delivered) {
     if (process.env.NODE_ENV !== 'test') console.log(`[gateway] no bridge connected, command not delivered: ${cmd}`);
     return { delivered: false, reqId };
   }
   gatewayNs.emit('gw:cmd', { cmd, reqId });
   return { delivered: true, reqId };
+}
+
+// True when the buzzer command should be sent again: it was not delivered, or the ESP32/bridge
+// restarted (buzzer state unknown). Only while a bridge is connected, so nothing is spammed.
+export function buzzerNeedsResend() {
+  return !state.buzzerSynced && connectedBridges() > 0;
+}
+
+export function markBuzzerUnknown() {
+  state.buzzerSynced = false;
 }
 
 // Tells the bridge to start/stop sending camera frames, depending on whether any kiosk is open.
@@ -112,6 +125,6 @@ export function cleanBoxes(boxes) {
 export function resetGatewayState() {
   streamWanted = false;
   Object.assign(state, {
-    bridgeOnline: false, espOnline: false, gateState: 'UNKNOWN', buzzer: false, lastBridgeHb: 0, lastEspHb: 0,
+    bridgeOnline: false, espOnline: false, gateState: 'UNKNOWN', buzzer: false, buzzerSynced: true, lastBridgeHb: 0, lastEspHb: 0,
   });
 }

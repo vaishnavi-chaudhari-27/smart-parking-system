@@ -117,8 +117,8 @@ function Banner({ view, eventKey, withCam }) {
       content = (
         <>
           <div className="k-symbol"><Icon name="clock" /></div>
-          <div className="k-title">No vehicle detected</div>
-          <div className="k-sub">The gate has closed. Please scan your QR again.</div>
+          <div className="k-title">{view.title || 'No vehicle detected'}</div>
+          <div className="k-sub">{view.sub || 'The gate has closed. Please scan your QR again.'}</div>
         </>
       );
       break;
@@ -133,7 +133,7 @@ function Banner({ view, eventKey, withCam }) {
               <div className="k-big-slot"><small>SLOT</small>{view.correctSlot}</div>
             </>
           ) : (
-            <div className="k-sub">Slot {view.slot} is not booked for this car.</div>
+            <div className="k-sub">Please park in the slot shown on your pass.</div>
           )}
         </>
       );
@@ -222,7 +222,7 @@ export default function Kiosk() {
     const onEvent = (e) => {
       if (e.type === 'WRONG_SLOT_CLEARED') {
         setLastWrong(null);
-        if (startedRef.current) announce('Thank you.', 'success');
+        if (startedRef.current && !e.silent) announce('Thank you.', 'success');
         return;
       }
       if (e.type === 'WRONG_SLOT') {
@@ -247,7 +247,7 @@ export default function Kiosk() {
     const t = setInterval(() => {
       count += 1;
       if (count > WRONG_REPEAT_MAX) return clearInterval(t);
-      const text = lastWrong?.text || `Wrong slot. Slot ${wrongSlots[0].number} is not booked.`;
+      const text = lastWrong?.text || 'Wrong slot. Please park in the slot shown on your pass.';
       announce(text, 'alert');
     }, WRONG_REPEAT_MS);
     return () => clearInterval(t);

@@ -285,11 +285,11 @@ function Dashboard({ adminKey, onLogout }) {
               <div className="table-wrap">
                 <table className="table">
                   <thead>
-                    <tr><th>ID</th><th>Driver</th><th>Vehicle</th><th>Slot</th><th>Booked time</th><th>Amount</th><th>Status</th><th>Created</th></tr>
+                    <tr><th>ID</th><th>Driver</th><th>Vehicle</th><th>Slot</th><th>Booked time</th><th>Amount</th><th>Status</th><th>Created</th><th /></tr>
                   </thead>
                   <tbody>
                     {shown.length === 0 && (
-                      <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 24 }}>No bookings here.</td></tr>
+                      <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 24 }}>No bookings here.</td></tr>
                     )}
                     {shown.map((b) => (
                       <tr key={b.id}>
@@ -305,6 +305,19 @@ function Dashboard({ adminKey, onLogout }) {
                         </td>
                         <td><BookingBadge status={b.status} />{b.pendingAction && <div style={{ fontSize: 12, marginTop: 2 }}><Badge tone="blue">gate {b.pendingAction.toLowerCase()}</Badge></div>}</td>
                         <td className="muted">{formatDateTime(b.createdAt)}</td>
+                        <td>
+                          {b.status === 'INSIDE' && !b.pendingAction && (
+                            <button
+                              className="btn btn-sm"
+                              title="The car left without an exit scan (e.g. dead phone, gate opened by hand). Completes the booking and bills any overstay."
+                              disabled={!!busy}
+                              onClick={() => window.confirm(`Mark ${b.vehicleNo} as exited? Use this only if the car has really left.`)
+                                && act('Mark exited', `/admin/bookings/${b.id}/complete`, undefined, (r) => `#${shortId(r.id)} completed${r.extraAmount ? `, overstay ${formatINR(r.extraAmount)}` : ''}`)}
+                            >
+                              Mark exited
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

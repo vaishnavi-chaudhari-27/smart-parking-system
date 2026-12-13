@@ -181,6 +181,20 @@ class MockEsp32Tests(unittest.TestCase):
         self.assertIn("EVT:GATE:TIMEOUT", out)
         self.assertNotIn("EVT:IR:OUTER:1", out)
 
+    def test_exit_after_wrong_slot_frees_the_slot_the_car_was_in(self):
+        def script(esp):
+            esp.handle_console("wrong 1")
+            esp.expect_car("ENTRY", 2)  # booked slot 2, parks in slot 1
+            esp.write("CMD:GATE:OPEN\n")
+            time.sleep(0.45)  # parked (scaled time)
+            esp.expect_car("EXIT", 2)
+            esp.write("CMD:GATE:OPEN\n")
+
+        out = self.run_mock(script, 0.6)
+        self.assertIn("EVT:SLOT:1:OCCUPIED:6.5", out)
+        self.assertIn("EVT:SLOT:1:FREE:80.0", out)
+        self.assertNotIn("EVT:SLOT:2:OCCUPIED:6.5", out)
+
     def test_watchdog_blocks_open_until_ping(self):
         def script(esp):
             time.sleep(0.85)  # > 15 s simulated without any command

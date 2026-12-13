@@ -57,6 +57,7 @@ export function setupSockets(io) {
   gw.on('connection', (socket) => {
     logEvent('gateway', 'BRIDGE_CONNECTED', { socketId: socket.id });
     gateway.markBridgeHeartbeat();
+    parking.resyncHardware().catch(() => {});
     socket.emit('gw:stream', { on: gateway.isStreamWanted() });
 
     // Live camera preview for the kiosk: { jpg: <binary>, w, h, boxes: [{ pts, read }] }.
@@ -120,7 +121,8 @@ export async function handleGatewayEvent(evt) {
   gateway.markEspHeartbeat(); // any ESP32 line proves it is alive
   switch (type) {
     case 'BOOT':
-      return logEvent('esp32', 'ESP_BOOT', { raw });
+      await logEvent('esp32', 'ESP_BOOT', { raw });
+      return parking.resyncHardware(); // a rebooted ESP32 has its buzzer off
     case 'SLOT':
       return parking.handleSlotEvent(slot, state === 'OCCUPIED', dist, { source: 'esp32' });
     case 'GATE':
@@ -128,7 +130,10 @@ export async function handleGatewayEvent(evt) {
     case 'IR':
       return logEvent('esp32', 'IR', { sensor: evt.sensor ?? null, state: state ?? null, raw });
     case 'ERR':
-      return logEvent('esp32', 'ESP_ERROR', { raw });
+      await logEvent('esp32', 'ESP_ERROR', { raw });
+      // GATE:OPEN refused by the ESP32 (its host watchdog): the car is still outside.
+      if (String(raw || '').includes('HOST_OFFLINE')) return parking.handleGateEvent('REFUSED', { source: 'esp32' });
+      return undefined;
     default:
       return logEvent('esp32', 'ESP_OTHER', { type: type ?? null, raw });
   }

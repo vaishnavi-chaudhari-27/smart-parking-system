@@ -167,6 +167,17 @@ describe('rule 3: the gate checks the clock', () => {
     await expect(parking.cancelBooking(d.id)).rejects.toMatchObject({ status: 409, code: 'CANNOT_CANCEL' });
   });
 
+  it('a gate action the gate never finishes is cleared after PENDING_TIMEOUT_SEC', async () => {
+    const b = await book();
+    expect((await parking.handleScan(b.qrToken, SIM)).result).toBe('ENTRY');
+    await parking.tick();
+    expect((await Booking.findById(b.id)).pendingAction).toBe('ENTRY'); // not yet
+    await Booking.updateOne({ _id: b.id }, { $set: { pendingAt: new Date(Date.now() - (config.pendingTimeoutSec + 1) * 1000) } });
+    await parking.tick();
+    expect(await Booking.findById(b.id)).toMatchObject({ status: 'BOOKED', pendingAction: null });
+    expect(await EventLog.countDocuments({ type: 'GATE_ACTION_EXPIRED' })).toBe(1);
+  });
+
   it('gate TIMEOUT clears the pending action so the QR works again', async () => {
     const b = await book();
     await parking.handleScan(b.qrToken, SIM);
@@ -290,12 +301,39 @@ describe('rule 5: slot status = sensor + clock', () => {
     expect(String((await Slot.findOne({ number: 2 })).currentBooking)).toBe(other.id);
   });
 
-  it('a car in a slot with nobody inside is a wrong slot', async () => {
+  it('a car seen while nobody is inside is OCCUPIED (admin log), not a wrong slot', async () => {
     await parking.handleSlotEvent(1, true, 6, SIM);
+    expect(await slotStatus(1)).toBe('OCCUPIED');
+    expect(gateway.getStatus().buzzer).toBe(false);
+    expect(await EventLog.countDocuments({ type: 'WRONG_SLOT' })).toBe(0);
+    expect(await EventLog.countDocuments({ type: 'UNKNOWN_CAR', 'payload.slot': 1 })).toBe(1);
+  });
+
+  it('no wrong-slot alarm after an exit while the sensor still reads the car', async () => {
+    const b = await book({ slot: 2 });
+    await enter(b);
+    await parking.handleSlotEvent(1, true, 6, SIM); // parked in the wrong slot
     expect(await slotStatus(1)).toBe('WRONG_SLOT');
+    travel(1);
+    const done = await leave(b); // drives out without the slot sensor clearing first
+    expect(done.status).toBe('COMPLETED');
+    expect(await slotStatus(1)).toBe('OCCUPIED');
+    expect(gateway.getStatus().buzzer).toBe(false);
+    await parking.handleSlotEvent(1, false, 80, SIM);
+    expect(await slotStatus(1)).toBe('AVAILABLE');
+  });
+
+  it('a car that scanned to exit is not counted as missing from its slot', async () => {
+    const b = await book({ slot: 1 });
+    await enter(b);
+    travel(1);
+    expect((await parking.handleScan(b.qrToken, SIM)).result).toBe('EXIT');
+    await parking.handleSlotEvent(2, true, 6, SIM); // e.g. a sensor glitch on slot 2 while it leaves
+    expect(await slotStatus(2)).toBe('OCCUPIED');
   });
 
   it('admin buzzer silence holds until the wrong slot clears', async () => {
+    await enter(await book({ slot: 2 }));
     await parking.handleSlotEvent(1, true, 6, SIM);
     expect(gateway.getStatus().buzzer).toBe(true);
     await parking.adminBuzzerOff();
@@ -325,5 +363,95 @@ describe('demo clock', () => {
 
   it('refuses a bad step', async () => {
     await expect(parking.adminClock({ advanceMin: -5 })).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+// Edge cases found in the logic review (13 Dec 2026).
+describe('edge cases', () => {
+  it('one car at a time: a second scan while the gate is busy is told to wait', async () => {
+    const a = await book({ slot: 1 });
+    const b = await book({ slot: 2, mobile: '9000000002' });
+    expect((await parking.handleScan(a.qrToken, SIM)).result).toBe('ENTRY');
+    expect(await parking.handleScan(b.qrToken, SIM)).toMatchObject({ result: 'DENIED', reason: 'GATE_BUSY' });
+    expect((await Booking.findById(b.id)).pendingAction).toBe(null);
+    await parking.handleGateEvent('ENTRY_DONE', SIM);
+    expect((await Booking.findById(a.id)).status).toBe('INSIDE'); // the right car is marked inside
+    expect((await parking.handleScan(b.qrToken, SIM)).result).toBe('ENTRY');
+  });
+
+  it('gate refused by the ESP32 clears the pending action', async () => {
+    const a = await book();
+    await parking.handleScan(a.qrToken, SIM);
+    expect((await parking.handleGateEvent('REFUSED', SIM)).cleared).toBe(1);
+    expect((await Booking.findById(a.id)).pendingAction).toBe(null);
+    expect(await EventLog.countDocuments({ type: 'GATE_REFUSED' })).toBe(1);
+  });
+
+  it('minimum stay uses real time, so a demo clock reset never traps a car inside', async () => {
+    const a = await book({ ...win(0, 120) });
+    travel(60);
+    await enter(a); // entered on the demo clock, one hour ahead
+    travel(-60); // admin pressed Reset
+    config.minStaySec = 15;
+    await Booking.updateOne({ _id: a.id }, { $set: { entryRealAt: new Date(Date.now() - 20000) } });
+    expect((await parking.handleScan(a.qrToken, SIM)).result).toBe('EXIT');
+  });
+
+  it('a car already sitting in a slot does not become a wrong slot when another car comes in', async () => {
+    await parking.handleSlotEvent(2, true, 6, SIM); // unknown car / stuck sensor
+    expect(await slotStatus(2)).toBe('OCCUPIED');
+    await enter(await book({ slot: 1 })); // this car is now "unparked" while it drives to slot 1
+    await parking.tick();
+    expect(await slotStatus(2)).toBe('OCCUPIED');
+    expect(gateway.getStatus().buzzer).toBe(false);
+  });
+
+  it('an overstaying car blocks new bookings for at least one more overstay block', async () => {
+    const a = await book({ slot: 1, ...win(0, 30) });
+    await enter(a);
+    travel(40); // 11 min past the end, still inside
+    await expect(book({ slot: 1, ...win(2, 30) })).rejects.toMatchObject({ code: 'SLOT_TAKEN' });
+    expect((await book({ slot: 1, ...win(3, 30) })).status).toBe('BOOKED');
+  });
+
+  it('refunds a booking that expired because the previous car never left', async () => {
+    const a = await book({ slot: 1, ...win(0, 30) });
+    const b = await book({ slot: 1, ...win(3, 30), mobile: '9000000002' });
+    await enter(a);
+    travel(49); // b's window is open, a is still inside
+    expect(await parking.handleScan(b.qrToken, SIM)).toMatchObject({ result: 'DENIED', reason: 'SLOT_NOT_FREE' });
+    travel(30); // b's end has passed
+    await parking.tick();
+    expect(await Booking.findById(b.id)).toMatchObject({ status: 'EXPIRED', refundAmount: 50 });
+  });
+
+  it('bills overstay at the exit scan, the amount the kiosk announced', async () => {
+    const a = await book({ slot: 1, ...win(0, 30) });
+    await enter(a);
+    travel(33); // end + 4 min: still free
+    expect((await parking.handleScan(a.qrToken, SIM)).result).toBe('EXIT');
+    travel(2); // the car takes a while to pass the gate: end + 6 min
+    await parking.handleGateEvent('EXIT_DONE', SIM);
+    expect(await Booking.findById(a.id)).toMatchObject({ status: 'COMPLETED', extraAmount: 0 });
+  });
+
+  it('admin can mark a car as exited (no exit scan) and overstay is billed', async () => {
+    const a = await book({ slot: 1, ...win(0, 30) });
+    await expect(parking.adminCompleteBooking(a.id)).rejects.toMatchObject({ code: 'NOT_INSIDE' });
+    await enter(a);
+    travel(45); // 16 min late
+    const done = await parking.adminCompleteBooking(a.id);
+    expect(done).toMatchObject({ status: 'COMPLETED', extraAmount: 50 });
+    expect(await slotStatus(1)).toBe('AVAILABLE');
+    expect(await EventLog.countDocuments({ type: 'ADMIN_MARKED_EXITED' })).toBe(1);
+  });
+
+  it('shows a started-but-unused booking as next while the previous car overstays', async () => {
+    const a = await book({ slot: 1, ...win(0, 30) });
+    const b = await book({ slot: 1, ...win(3, 30), mobile: '9000000002' });
+    await enter(a);
+    travel(49);
+    const slots = await parking.getSlots();
+    expect(slots[0].next?.startAt).toEqual(new Date(b.startAt));
   });
 });

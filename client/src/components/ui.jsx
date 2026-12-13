@@ -46,8 +46,10 @@ export function SlotWhen({ slot, now = Date.now() }) {
 }
 
 // Driver-facing slot card. Status is "right now"; later times can always be booked.
+// A wrong-slot car is the gate/admin's business: other drivers just see the slot as occupied.
 export function SlotCard({ slot, onBook, now, selected = false, compact = false }) {
-  const meta = SLOT_META[slot.status] || SLOT_META.AVAILABLE;
+  const status = slot.status === 'WRONG_SLOT' ? 'OCCUPIED' : slot.status;
+  const meta = SLOT_META[status] || SLOT_META.AVAILABLE;
   return (
     <div className={`slot-card tone-${meta.tone}${selected ? ' selected' : ''}${compact ? ' compact' : ''}`}>
       <div className="slot-card-top">
@@ -57,7 +59,7 @@ export function SlotCard({ slot, onBook, now, selected = false, compact = false 
         </span>
       </div>
       <div className="slot-number">{slot.number}</div>
-      <SlotBadge status={slot.status} />
+      <SlotBadge status={status} />
       <SlotWhen slot={slot} now={now} />
       {onBook && (
         <button className="btn btn-primary btn-block" onClick={() => onBook(slot.number)}>

@@ -41,9 +41,26 @@ Side exits: `BOOKED` → `CANCELLED` (refund) or `EXPIRED` (end passed, never en
 | Status | Meaning |
 |---|---|
 | OCCUPIED | Sensor sees a car that belongs there |
-| WRONG_SLOT | Sensor sees a car, but no car with a booking for this slot is inside (buzzer + kiosk alert) |
+| WRONG_SLOT | A car arrived in this slot while a car that came in through the gate is missing from its own slot (buzzer + kiosk + that driver's phone) |
 | RESERVED | No car yet, but a booking's window is active (from start − 5 min), or its car is inside the gate |
 | AVAILABLE | Free now; the card also shows the next booking, if any |
+
+A car seen in a slot while nobody is missing (e.g. the sensor is still clearing after an exit, or a car without a booking) is **OCCUPIED**, not WRONG_SLOT. It is logged as `UNKNOWN_CAR` for the admin, with no alarm. Customers' home page never shows "Wrong slot"; to them it is just Occupied.
+
+## Edge cases (how the system stays consistent)
+
+| Situation | What happens |
+|---|---|
+| Second car scans while the gate is busy with the first | Denied: "Please wait. The gate is busy with another car." (one car at a time) |
+| Gate never reports back (bridge/ESP32 lost mid-way) | The pending gate action is cleared after 60 s (`PENDING_TIMEOUT_SEC`); the QR works again |
+| ESP32 refuses to open (`ERR:HOST_OFFLINE`) | The pending action is cleared at once; kiosk: "Gate could not open. Please scan again." |
+| Car still inside after its end time | It blocks its slot until it leaves, plus 15 min ahead, so nobody books the slot for "right now" |
+| Your slot is still taken by an overstaying car | Entry denied "Slot not free yet". If your booking ends that way, you get a **full refund** |
+| Overstay | Billed up to the moment the exit QR was accepted (the amount the kiosk announced) |
+| Car left without an exit scan (dead phone, gate opened by hand) | Admin presses **Mark exited**: booking COMPLETED, overstay billed |
+| Demo clock reset after entry | The 15 s minimum stay uses real time, so the car can still exit |
+| Bridge loses the server for a moment | ESP32 events are queued (50, up to 2 min) and replayed in order on reconnect |
+| Bridge reconnects / ESP32 reboots | The server re-sends the buzzer state |
 
 ## Money
 

@@ -86,7 +86,7 @@ The pass page has the QR (*Save QR*, *Copy ID*) and a countdown for each phase: 
 - The pass then says "Gate is opening". "Parked" comes when the car has passed the gate sensors, about 3-4 s later; that is the real gate, not lag.
 - For instant voice, the kiosk picks an offline Windows voice (e.g. "Microsoft Heera - English (India)"); "Online (Natural)" voices are slower. To add Indian English: Windows Settings → Time & language → Speech → Add voices. Anyone who opens `/kiosk` can see this camera, so on the VPS only share the kiosk URL with people who may see the gate.
 
-**Admin:** open `/admin` and log in with `ADMIN_KEY` from `server\.env` (kept for this browser tab only; *Lock* logs out). It shows bridge/ESP32/gate/buzzer status, revenue and counts, slot sensors, **Open/Close gate**, **Silence buzzer**, a bookings table (time window, amount + overstay/refund; search, Active/Past/All) and the live event log.
+**Admin:** open `/admin` and log in with `ADMIN_KEY` from `server\.env` (kept for this browser tab only; *Lock* logs out). It shows bridge/ESP32/gate/buzzer status, revenue and counts, slot sensors, **Open/Close gate**, **Silence buzzer**, a bookings table (time window, amount + overstay/refund; search, Active/Past/All; **Mark exited** for a car that left without an exit scan) and the live event log.
 
 **Demo clock (admin page):** *+5 min / +15 min / +1 hour* move the server's clock forward, so you can show expiry and overstay charges without waiting; *Reset to real time* undoes it. Every page follows the server clock. Always press Reset after a demo (restarting the server also resets it).
 

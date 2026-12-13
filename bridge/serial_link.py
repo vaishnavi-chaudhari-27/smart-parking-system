@@ -182,6 +182,7 @@ class MockEsp32:
         self.next_direction = "ENTRY"
         self.next_slot = None
         self.override_slot = None  # "wrong N": park the next entering car in slot N
+        self.parked_in = {}  # booked slot -> slot the car really parked in (differs after "wrong N")
         self.next_no_car = False
 
     # ---------------- interface ----------------
@@ -273,6 +274,7 @@ class MockEsp32:
 
     def _car_arrives(self):
         direction, slot = self.next_direction, self.next_slot
+        booked = slot
         self.next_direction, self.next_slot = "ENTRY", None
         if direction == "ENTRY" and self.override_slot:
             slot, self.override_slot = self.override_slot, None
@@ -281,7 +283,9 @@ class MockEsp32:
             self._after(10.0 - 1.5, lambda: self._finish("EVT:GATE:TIMEOUT"))
             return
         if direction == "EXIT" and slot:
-            self._set_slot(slot, False)  # the car has left its slot
+            # The car leaves the slot it really parked in (unless it was moved there by hand since).
+            real = self.parked_in.pop(slot, slot)
+            self._set_slot(real if self.slots.get(real) else slot, False)
         first, second = ("OUTER", "INNER") if direction == "ENTRY" else ("INNER", "OUTER")
         t = 0.0
         for sensor, value in ((first, 1), (second, 1), (first, 0), (second, 0)):
@@ -291,6 +295,7 @@ class MockEsp32:
         done = "EVT:GATE:ENTRY_DONE" if direction == "ENTRY" else "EVT:GATE:EXIT_DONE"
         self._after(t - 0.5 + 1.2, lambda: self._finish(done))
         if direction == "ENTRY" and slot:
+            self.parked_in[booked] = slot
             self._after(t + 3.0, lambda: self._set_slot(slot, True))  # the car reaches its slot
 
     def _finish(self, line):
