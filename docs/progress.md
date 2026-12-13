@@ -19,7 +19,7 @@
   - `client/`: Vite 8 + React 19 + react-router 7, routes `/`, `/kiosk`, `/admin` (placeholders). Dev server and production build verified.
   - `bridge/`: venv + requirements installed. OpenCV QR works, pyzbar DLL missing (fallback planned).
   - `server/.env` (parking_dev, random secrets) and `bridge/.env` (same gateway token) created, not committed.
-  - arduino-cli 1.6.0 + ESP32Servo installed (ESP32 core: pending, user installs it).
+  - arduino-cli 1.6.0 + ESP32Servo installed (ESP32 core 3.3.12 installed later via Espressif mirror, see environment.md).
   - `docs/RUNBOOK.md`, `README.md`.
 
 - Phase 2 (backend core):
@@ -44,19 +44,19 @@
 
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
-- Pending: flash the B0 sketch once the ESP32 core download finishes.
+- ESP32 core 3.3.12 installed; B0 sketch compiles. Pending: flash it to COM3 after the user confirms.
 
 ### Phase 1 verification
 - Atlas: after the password reset, the server prints `connected to MongoDB database "parking_dev"` and `/api/health` returns `{"ok":true,"db":"connected","dbName":"parking_dev"}`.
 
 ### User must do next ([HUMAN])
-1. Run `arduino-cli core install esp32:esp32` in your own PowerShell window (the background download failed).
+1. Confirm the ESP32 is plugged in (USB only, nothing wired to it) so the B0 sketch can be flashed.
 2. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
 
 ### Next ([AUTO])
 - [GATE] User tries Phase 4 on phone + laptop and approves, then Phase 5 (Python bridge).
 - Before deploying: run the test suite under Node 22 too.
-- Flash the B0 sketch when the ESP32 core is installed.
+- Flash the B0 sketch (needs user confirmation).
 
 ### Notes / discrepancies
 - `context.md` is authoritative. The PDF (logic-level converter, hotspot/offline, 30 cm jumpers) and the temporary circuit diagram are older or illustrative.

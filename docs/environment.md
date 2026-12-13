@@ -37,8 +37,9 @@ Checked: 13 Dec 2026, on the development laptop.
 ## Decisions and updates after Phase 0
 
 - **Node:** the laptop keeps Node 25. All code targets **Node 22.13+** (the VPS runs v22.13.0): `engines` is set in both `package.json` files and the root has `.nvmrc` = 22. Every installed package was checked and supports Node 22.13. The test suite will also be run under Node 22 before deployment.
-- **arduino-cli 1.6.0** installed with winget (`C:\Program Files\Arduino CLI`), with the `ESP32Servo` library (the `esp32:esp32` core is pending, see below).
+- **arduino-cli 1.6.0** installed with winget (`C:\Program Files\Arduino CLI`), with the `ESP32Servo` library and the `esp32:esp32` core 3.3.12.
 - **Bridge venv** (`bridge/venv`, Python 3.14.10): opencv-python 5.1.0.95, pyserial 3.5, python-socketio 5.19.1, websocket-client 1.9.2, python-dotenv 1.2.4, pyzbar 0.1.9.
   - `pyzbar` **cannot load** `libzbar-64.dll` because the Microsoft Visual C++ 2013 runtime is missing. `cv2.QRCodeDetector` works and is the fallback. Whether to install the VC++ 2013 runtime gets decided in Phase 5 after a real C270 test.
 - **Atlas:** the first attempt failed with `bad auth`. After the user reset the database-user password, the connection to `parking_dev` works (13 Dec 2026).
-- **arduino-cli ESP32 core:** the background download failed (`context canceled`, slow connection). The user runs `arduino-cli core install esp32:esp32` in their own window. `ESP32Servo` 6.0.0 is installed.
+- **arduino-cli ESP32 core 3.3.12: installed (13 Dec 2026).** GitHub downloads on this ISP run at ~40-70 KB/s and keep dropping, so the 18 archives (~2 GB) were downloaded in the browser from Espressif's mirror (`https://dl.espressif.com/github_assets/<owner>/<repo>/releases/download/...`, ~5 MB/s), checked against the SHA-256 values in `package_index.json`, and placed in `%LOCALAPPDATA%\Arduino15\staging\packages`. `arduino-cli core install` then found them already downloaded. The B0 sketch compiles (`esp32:esp32:esp32`, 20% flash). `ESP32Servo` 6.0.0 is installed.
+- `arduino-cli` is on the Windows PATH (new terminals); Git Bash in VS Code may need the full path `"C:\Program Files\Arduino CLI\arduino-cli.exe"`.
