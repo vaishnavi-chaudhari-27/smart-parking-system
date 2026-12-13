@@ -40,3 +40,4 @@ Not measured yet.
 
 ### B1 rail check: pending
 - Sketch `firmware/bench_test` bench-0.2 compiled (type `B1` in the serial monitor). Not flashed yet.
+- Wiring diagram: [wiring/B1_rail_check.png](wiring/B1_rail_check.png). Spaced layout: R1 1k B5–B10, R2 2.2k C10–C15, yellow A10 → D34 S, black A15 → D34 G, probe at E5.
