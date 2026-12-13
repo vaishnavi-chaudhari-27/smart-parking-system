@@ -33,3 +33,10 @@ Not measured yet.
   EVT:HB:6000
   ```
 - Board, USB-serial, flashing and our serial protocol framing all work. No GPIO touched.
+
+### JUMP cap (13 Dec 2026): set to 5V + V (photo check)
+- User photo: the 3-pin JUMP header (labels 3.3V / V / 5V) has the cap on **V + 5V**, the 3.3V pin bare. Matches Section 4.1.
+- To be proven electrically in B1 (VP row V pin must read 5V).
+
+### B1 rail check: pending
+- Sketch `firmware/bench_test` bench-0.2 compiled (type `B1` in the serial monitor). Not flashed yet.
