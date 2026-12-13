@@ -1,0 +1,326 @@
+"""SmartPark gate bridge: ESP32 (USB serial) + webcam (QR)  <->  server (/gateway).
+
+It makes no business decisions. It only:
+  - forwards ESP32 `EVT:` lines to the server (gw:event) and server commands to the ESP32,
+  - decodes QR codes from the webcam and sends them to the server (gw:scan),
+  - keeps both links alive (heartbeats, automatic reconnects).
+
+Run (from the project root, with the venv active):
+    python bridge\\bridge.py                                   real ESP32 + real webcam
+    python bridge\\bridge.py --mock-serial --mock-camera bridge\\mock_qr
+    python bridge\\bridge.py --help
+"""
+import argparse
+import logging
+import os
+import sys
+import threading
+import time
+from collections import deque
+from pathlib import Path
+
+import socketio
+from dotenv import load_dotenv
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from camera import MockCamera, QrDecoder, RealCamera, ScanDebouncer, SnapshotSaver  # noqa: E402
+from protocol import booking_id_of, format_command, is_valid_command, parse_ack, parse_event  # noqa: E402
+from serial_link import MockEsp32, RealSerial  # noqa: E402
+
+NS = "/gateway"
+HB_EVERY_SEC = 2.0
+ESP_SILENT_SEC = 6.0  # no line from the ESP32 for this long = ESP32 offline
+ACK_TIMEOUT_SEC = 3.0
+
+log = logging.getLogger("bridge")
+
+
+class PendingAcks:
+    """Matches `ACK:<cmd>` lines from the ESP32 to the server's command reqIds (FIFO per command)."""
+
+    def __init__(self):
+        self._items = deque()
+        self._lock = threading.Lock()
+
+    def add(self, cmd, req_id):
+        with self._lock:
+            self._items.append((cmd, req_id, time.monotonic()))
+
+    def match(self, cmd):
+        with self._lock:
+            for i, (c, req_id, _) in enumerate(self._items):
+                if c == cmd:
+                    del self._items[i]
+                    return req_id
+        return None
+
+    def expired(self, timeout=ACK_TIMEOUT_SEC):
+        now, out = time.monotonic(), []
+        with self._lock:
+            while self._items and now - self._items[0][2] > timeout:
+                out.append(self._items.popleft())
+        return out
+
+
+class Bridge:
+    def __init__(self, args):
+        self.args = args
+        self.sio = socketio.Client(reconnection=True, reconnection_delay=1, reconnection_delay_max=10)
+        self.server_ok = False
+        self.last_esp_line = 0.0
+        self.acks = PendingAcks()
+        self.running = True
+        self.last_result = ""  # shown in the preview window
+        self._last_connect_error = None
+
+        if args.mock_serial:
+            self.link = MockEsp32(self.on_serial_line)
+        else:
+            self.link = RealSerial(args.serial_port, self.on_serial_line)
+
+        self.camera = None
+        if args.mock_camera:
+            self.camera = MockCamera(args.mock_camera, every_sec=args.mock_camera_every)
+        elif not args.no_camera:
+            self.camera = RealCamera(args.camera_index)
+        self.decoder = QrDecoder()
+        self.debouncer = ScanDebouncer(args.debounce)
+        self.snapshots = SnapshotSaver(args.snapshot_dir)
+        self._setup_socket()
+
+    # ---------------- server link ----------------
+    def _setup_socket(self):
+        sio = self.sio
+
+        @sio.on("connect", namespace=NS)
+        def _connect():
+            self.server_ok = True
+            self._last_connect_error = None
+            log.info("connected to server %s", self.args.server)
+            self._send_hb()
+
+        @sio.on("disconnect", namespace=NS)
+        def _disconnect(*_):
+            self.server_ok = False
+            log.warning("server connection lost, reconnecting...")
+
+        @sio.on("connect_error", namespace=NS)
+        def _connect_error(data=None):
+            self.server_ok = False
+            msg = data.get("message") if isinstance(data, dict) else data
+            if msg == self._last_connect_error:
+                return  # already reported; keep retrying quietly
+            self._last_connect_error = msg
+            if msg == "unauthorized":
+                log.error("server rejected the bridge: GATEWAY_TOKEN in bridge/.env does not match server/.env")
+            else:
+                log.warning("cannot reach server (%s), retrying...", msg)
+
+        @sio.on("gw:cmd", namespace=NS)
+        def _command(data):
+            cmd, req_id = (data or {}).get("cmd"), (data or {}).get("reqId")
+            if not is_valid_command(cmd):
+                log.warning("ignored unknown command from server: %r", cmd)
+                return
+            if self.link.write(format_command(cmd)):
+                self.acks.add(cmd, req_id)
+                log.info("command -> ESP32: %s", cmd)
+            else:
+                log.warning("command %s NOT delivered: ESP32 not connected", cmd)
+
+    def _connect_loop(self):
+        while self.running:
+            try:
+                self.sio.connect(
+                    self.args.server,
+                    namespaces=[NS],
+                    auth={"token": self.args.token},
+                    wait_timeout=10,
+                    retry=True,
+                )
+                self.sio.wait()  # returns when the client gives up or is disconnected for good
+            except Exception as exc:
+                if self.running:
+                    log.warning("server connect failed (%s), retrying in 3 s", exc)
+            if self.running:
+                time.sleep(3)
+
+    def _emit(self, event, data, callback=None):
+        if not self.server_ok:
+            return False
+        try:
+            self.sio.emit(event, data, namespace=NS, callback=callback)
+            return True
+        except Exception as exc:
+            log.debug("emit %s failed: %s", event, exc)
+            return False
+
+    def esp_online(self):
+        return self.link.connected and time.monotonic() - self.last_esp_line < ESP_SILENT_SEC
+
+    def _send_hb(self):
+        self._emit("gw:hb", {"espOnline": self.esp_online()})
+
+    def _heartbeat_loop(self):
+        was_online = None
+        while self.running:
+            self.link.write("CMD:PING\n")  # host heartbeat for the ESP32 watchdog
+            self._send_hb()
+            online = self.esp_online()
+            if online != was_online:
+                log.info("ESP32 %s", "online" if online else "OFFLINE (no data from the board)")
+                was_online = online
+            for cmd, _, _ in self.acks.expired():
+                log.warning("no ACK from ESP32 for %s", cmd)
+            time.sleep(HB_EVERY_SEC)
+
+    # ---------------- ESP32 link ----------------
+    def on_serial_line(self, line):
+        self.last_esp_line = time.monotonic()
+        ack = parse_ack(line)
+        if ack is not None:
+            if ack != "PING":
+                req_id = self.acks.match(ack)
+                if req_id:
+                    self._emit("gw:ack", {"reqId": req_id})
+            return
+        if line.startswith("TEST:"):
+            log.info("self-test: %s", line)
+            return
+        evt = parse_event(line)
+        if evt is None:
+            log.debug("serial: %s", line)  # boot ROM text, INFO lines, etc.
+            return
+        if evt["type"] != "HB":
+            log.info("ESP32 -> %s", line)
+        if not self._emit("gw:event", evt) and evt["type"] != "HB":
+            log.warning("server offline: event not delivered (%s)", line)
+
+    # ---------------- camera ----------------
+    def on_qr(self, token, frame):
+        if not self.debouncer.should_send(token):
+            return
+        bid = booking_id_of(token)
+        snap = self.snapshots.save(frame, bid)
+        if not self.server_ok:
+            log.warning("QR %s seen, but the server is offline: not sent", bid)
+            self.last_result = "Server offline"
+            return
+        log.info("QR scanned (booking %s)%s -> server", bid, f", snapshot {snap.name}" if snap else "")
+        self._emit("gw:scan", {"token": token}, callback=lambda res=None: self.on_scan_result(bid, res))
+
+    def on_scan_result(self, bid, res):
+        res = res or {}
+        result, reason, slot = res.get("result"), res.get("reason"), res.get("slot")
+        text = f"{result}" + (f" slot {slot}" if slot else "") + (f" ({reason})" if reason else "")
+        log.info("scan result for %s: %s", bid, text)
+        self.last_result = text
+        if isinstance(self.link, MockEsp32) and result in ("ENTRY", "EXIT"):
+            self.link.expect_car(result, slot)
+
+    def camera_loop(self):
+        if self.camera is None:
+            while self.running:
+                time.sleep(0.5)
+            return
+        log.info("camera: %s, QR decoder: %s", self.camera.name, self.decoder.name)
+        show = self.args.show
+        if show:
+            import cv2
+        while self.running:
+            frame = self.camera.read()
+            if frame is None:
+                continue
+            texts = self.decoder.decode(frame)
+            for text in texts:
+                self.on_qr(text, frame)
+            if show:
+                view = frame.copy()
+                status = f"server {'OK' if self.server_ok else 'OFFLINE'} | ESP32 {'OK' if self.esp_online() else 'OFFLINE'}"
+                cv2.putText(view, status, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 140, 0), 2)
+                if self.last_result:
+                    cv2.putText(view, f"last scan: {self.last_result}", (10, 58), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (200, 60, 0), 2)
+                cv2.imshow("SmartPark bridge (press q to quit)", view)
+                if cv2.waitKey(1) & 0xFF == ord("q"):
+                    self.running = False
+
+    # ---------------- console (mock helpers) ----------------
+    def _console_loop(self):
+        for line in sys.stdin:
+            if not self.running:
+                break
+            reply = self.link.handle_console(line)
+            if reply:
+                log.info("mock: %s", reply)
+
+    # ---------------- lifecycle ----------------
+    def run(self):
+        log.info("SmartPark bridge starting: server %s, serial %s, camera %s",
+                 self.args.server,
+                 "MOCK" if self.args.mock_serial else (self.args.serial_port or "auto-detect"),
+                 "MOCK" if self.args.mock_camera else ("off" if self.args.no_camera else self.args.camera_index))
+        self.link.start()
+        threading.Thread(target=self._connect_loop, name="server", daemon=True).start()
+        threading.Thread(target=self._heartbeat_loop, name="heartbeat", daemon=True).start()
+        if self.args.mock_serial and sys.stdin and sys.stdin.isatty():
+            log.info("mock ESP32 console: type park N | leave N | wrong N | nocar | status, then Enter")
+            threading.Thread(target=self._console_loop, name="console", daemon=True).start()
+        try:
+            self.camera_loop()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            self.shutdown()
+
+    def shutdown(self):
+        self.running = False
+        log.info("stopping bridge")
+        try:
+            self.sio.disconnect()
+        except Exception:
+            pass
+        self.link.stop()
+        if self.camera is not None:
+            self.camera.release()
+
+
+def parse_args(argv=None):
+    load_dotenv(HERE / ".env")
+    env = os.environ.get
+    p = argparse.ArgumentParser(description="SmartPark gate bridge (ESP32 + webcam <-> server)")
+    p.add_argument("--server", default=env("SERVER_URL", "http://localhost:3000"), help="server URL (default from bridge/.env)")
+    p.add_argument("--serial-port", default=env("SERIAL_PORT", ""), help="COM port, empty = auto-detect the ESP32")
+    p.add_argument("--camera-index", type=int, default=int(env("CAMERA_INDEX", "0") or 0))
+    p.add_argument("--debounce", type=float, default=float(env("SCAN_DEBOUNCE_SEC", "4") or 4))
+    p.add_argument("--snapshot-dir", default=str((HERE / env("SNAPSHOT_DIR", "./snapshots")).resolve()))
+    p.add_argument("--mock-serial", action="store_true", help="simulate the ESP32 (no hardware)")
+    p.add_argument("--mock-camera", metavar="PATH", help="feed QR images from a file or folder instead of the webcam")
+    p.add_argument("--mock-camera-every", type=float, default=25.0, metavar="SEC", help="mock camera: show the next QR every SEC seconds")
+    p.add_argument("--no-camera", action="store_true", help="run without any camera")
+    p.add_argument("--show", action="store_true", help="show a live camera preview window")
+    p.add_argument("--verbose", action="store_true", help="also print raw serial lines")
+    args = p.parse_args(argv)
+    args.token = env("GATEWAY_TOKEN", "")
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(asctime)s %(name)-7s %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    for noisy in ("socketio", "engineio", "urllib3", "websocket"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    if not args.token or args.token == "change-me":
+        log.error("GATEWAY_TOKEN is missing: copy bridge/.env.example to bridge/.env and set it to the server's value")
+        return 2
+    Bridge(args).run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

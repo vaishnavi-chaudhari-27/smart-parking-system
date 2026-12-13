@@ -1,6 +1,6 @@
 # Progress log
 
-## Current phase: Phase 4 - React app (done, waiting at [GATE])
+## Current phase: Phase 5 - Python bridge (done, waiting at [GATE])
 
 ### Decisions (from the Phase 0 answers, 13 Dec 2026)
 - Databases: `parking_dev` (development), `parking_test` (tests). Atlas IP access list believed OK.
@@ -42,6 +42,14 @@
   - Server tweaks: `/api/admin/status` returns slot sensor data; gateway emits status when the buzzer changes.
   - Verified with automated browser screenshots (phone + desktop) over the full story with a fake bridge: no page errors. Tests still 60/60.
 
+- Phase 4 approved by the user (UI tested on their phone).
+- Phase 5 (Python bridge, `bridge/`):
+  - `protocol.py` (serial line parsing, command whitelist), `serial_link.py` (real serial with CP2102 auto-detect + reconnect, DTR/RTS released so the board is not reset; `MockEsp32` that behaves like the firmware incl. watchdog), `camera.py` (webcam via DirectShow with reopen, mock camera, QR decoder, 4 s debounce, snapshots), `bridge.py` (Socket.io `/gateway` client with reconnect, heartbeats, ESP32 ACK -> `gw:ack`).
+  - Tools: `tools/camera_check.py` (list cameras, live QR window), `tools/make_test_qr.py` (book + pay via API, save the QR PNG).
+  - QR decoder: OpenCV (`QRCodeDetectorAruco`). pyzbar is used automatically only if its DLL loads (needs the VC++ 2013 runtime, not installed: not needed).
+  - Tests: `bridge/tests` 16/16 pass. Mock run against a local server: entry, exit, then ALREADY_USED denial; booking COMPLETED, slots free. Real ESP32 (B0 sketch) auto-detected on COM3; server showed bridge + ESP32 online.
+  - Only the built-in "720p HD Camera" (index 0) is present; the C270 has not been plugged in yet.
+
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
 - **B0 PASS (13 Dec 2026):** ESP32 core 3.3.12 installed, B0 sketch flashed to COM3 and verified; serial shows `EVT:BOOT:bench-0.1`, chip ESP32-D0WD-V3, heartbeats every 2 s.
@@ -53,7 +61,7 @@
 1. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
 
 ### Next ([AUTO])
-- [GATE] User tries Phase 4 on phone + laptop and approves, then Phase 5 (Python bridge).
+- [GATE] User checks Phase 5 (mock demo, optional real QR on the camera), then Phase 6 (hardware bench tests B1-B7).
 - Before deploying: run the test suite under Node 22 too.
 
 ### Notes / discrepancies

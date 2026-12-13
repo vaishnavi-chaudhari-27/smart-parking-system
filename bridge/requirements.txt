@@ -1,5 +1,5 @@
 opencv-python
-pyzbar
+pyzbar  # optional: used only if its DLL loads, OpenCV decodes QR otherwise
 pyserial
 python-socketio[client]
 websocket-client

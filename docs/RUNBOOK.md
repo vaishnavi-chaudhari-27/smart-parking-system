@@ -127,13 +127,59 @@ node tools\e2e_sim.mjs --url https://<vps-ip>            # VPS (set $env:ADMIN_K
 
 Good viva demo of the backend: run it while the admin page and kiosk are open, and every step shows live.
 
-## 4. Bridge (laptop to ESP32 + webcam) _(Phase 5)_
+## 4. Bridge (laptop to ESP32 + webcam)
+
+The bridge connects the ESP32 (USB serial) and the webcam (QR) to the server. Run it from the **project root** in its own terminal, while the server is running. It reconnects by itself if the server, the USB cable or the camera drops out.
 
 ```powershell
-cd bridge
-.\venv\Scripts\python.exe bridge.py                      # real ESP32 + real webcam
-.\venv\Scripts\python.exe bridge.py --mock-serial        # no ESP32 needed
-.\venv\Scripts\python.exe tools\camera_check.py          # find the right CAMERA_INDEX
+bridge\venv\Scripts\python.exe bridge\bridge.py                  # real ESP32 (COM port auto-detected) + real webcam
+bridge\venv\Scripts\python.exe bridge\bridge.py --show           # same, with a live camera preview window (q quits)
+bridge\venv\Scripts\python.exe bridge\bridge.py --no-camera      # ESP32 only
+bridge\venv\Scripts\python.exe bridge\bridge.py --server https://<vps-ip>    # against the VPS (or set SERVER_URL in bridge\.env)
+bridge\venv\Scripts\python.exe bridge\bridge.py --help
+```
+
+Settings live in `bridge\.env` (copy of `bridge\.env.example`): `SERVER_URL`, `GATEWAY_TOKEN` (must equal the server's), `SERIAL_PORT` (empty = auto-detect), `CAMERA_INDEX`, `SCAN_DEBOUNCE_SEC`, `SNAPSHOT_DIR`. Every scan saves a JPEG in `bridge\snapshots\` (newest 200 kept, git-ignored).
+
+Healthy start looks like:
+```
+connected to server http://localhost:3000
+ESP32 serial connected on COM3 at 115200 baud
+ESP32 online
+camera: webcam 0, QR decoder: OpenCV
+```
+
+### No hardware: mock mode (full story on the laptop)
+
+```powershell
+bridge\venv\Scripts\python.exe bridge\tools\make_test_qr.py --slot 2      # books + pays slot 2, saves bridge\mock_qr\<id>.png
+bridge\venv\Scripts\python.exe bridge\bridge.py --mock-serial --mock-camera bridge\mock_qr
+```
+
+The mock camera "shows" the QR 5 s after start and then every 25 s (`--mock-camera-every`): entry, then exit, then the third scan is denied (ALREADY_USED). The mock ESP32 behaves like the real firmware (gate open, IR crossing, gate close, slot sensor). Type these in the bridge window (then Enter) during a demo:
+
+| Type | Effect |
+|---|---|
+| `wrong 1` | the next car that enters parks in slot 1 (shows the wrong-slot alarm if it booked slot 2) |
+| `park 2` / `leave 2` | slot 2 sensor occupied / free |
+| `nocar` | the next gate opening times out (no car drives through) |
+| `status` | gate, slots and buzzer of the mock ESP32 |
+
+`--mock-serial` alone (real webcam) and `--mock-camera` alone (real ESP32) also work.
+
+### Camera check
+
+```powershell
+bridge\venv\Scripts\python.exe bridge\tools\camera_check.py --list     # which camera indexes exist
+bridge\venv\Scripts\python.exe bridge\tools\camera_check.py            # live window: hold a QR 10-20 cm away, green box = read
+```
+
+Put the index of the C270 in `CAMERA_INDEX` in `bridge\.env` (the built-in laptop camera is usually 0, an external USB webcam 1).
+
+### Bridge tests
+
+```powershell
+bridge\venv\Scripts\python.exe -m unittest discover -s bridge\tests -v   # 16 tests, ~4 s, no server or hardware needed
 ```
 
 Close Arduino IDE / any Serial Monitor first: only one program can open the COM port.
@@ -175,5 +221,8 @@ If the upload says "Failed to connect", hold the **BOOT** button on the ESP32 wh
 | Server prints `bad auth : authentication failed` | Wrong Atlas database-user password in `MONGODB_URI`. Reset it in Atlas, then Database Access. |
 | Server hangs then `Server selection timed out` | Laptop IP not on the Atlas Network Access list. |
 | No COM port when the ESP32 is plugged in | Charge-only USB cable, or the CP210x driver is missing (Device Manager shows "CP2102" with a warning). Install the Silicon Labs "CP210x Universal Windows Driver": right-click silabser.inf, Install. On this laptop the ESP32 is COM3. |
+| Bridge says `GATEWAY_TOKEN ... does not match` | Copy the `GATEWAY_TOKEN` value from `server\.env` into `bridge\.env` (same value), restart the bridge. |
+| Bridge says `ESP32 not found` | USB cable unplugged, a charge-only cable, or Serial Monitor/Arduino IDE has the port open. Close it; the bridge retries by itself. |
+| Kiosk says *Denied: gate offline* | The server refuses scans while the bridge or ESP32 is offline. Check the bridge window shows `ESP32 online`. |
 | Kiosk is silent | Press "Start kiosk" once; check laptop volume. |
 | QR is not read | Raise phone brightness, hold 10-20 cm from the camera, avoid glare, hold still ~1 s. |

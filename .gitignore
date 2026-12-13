@@ -28,3 +28,6 @@ firmware/**/build/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Bridge test QR images (valid passes for a dev/test database)
+bridge/mock_qr/
