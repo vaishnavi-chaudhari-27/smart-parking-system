@@ -25,7 +25,7 @@ Checked: 13 Dec 2026, on the development laptop.
 |---|---|---|
 | Serial (COM) ports | **None** | Expected: the ESP32 is not plugged in yet. |
 | CP210x USB-UART driver | **Not in driver store** | Windows Update usually installs it the first time the ESP32 is plugged in. If no COM port appears in test B0, install the Silicon Labs CP210x VCP driver (ask first). |
-| Cameras | `720p HD Camera` (status OK) | Probably the laptop's built-in camera. The Logitech C270 normally shows up as "Logi C270 HD WebCam" when plugged in. `CAMERA_INDEX` will be chosen with the camera helper in Phase 5. |
+| Cameras | `720p HD Camera` (status OK) | Built-in laptop camera = OpenCV index 0. **Logi C270 HD WebCam = index 1** (confirmed by the user with `camera_check.py --index 1`, 13 Dec 2026); `bridge/.env` has `CAMERA_INDEX=1`. The index can change with a different USB port or boot order: re-check with the camera helper. |
 
 ## Notes and risks
 
