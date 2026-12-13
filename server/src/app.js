@@ -39,7 +39,7 @@ export function createApp() {
       return res.status(400).json({ error: 'BAD_JSON', message: 'Request body is not valid JSON.' });
     }
     if (err.status && err.code) {
-      return res.status(err.status).json({ error: err.code, message: err.message, ...(err.fields ? { fields: err.fields } : {}) });
+      return res.status(err.status).json({ error: err.code, message: err.message, ...(err.fields ? { fields: err.fields } : {}), ...(err.details ? { details: err.details } : {}) });
     }
     console.error('[http] unexpected error:', err);
     res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Something went wrong.' });

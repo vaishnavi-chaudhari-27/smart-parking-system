@@ -1,7 +1,8 @@
-// Pure unit tests (no database): QR token, billing, validation helpers.
+// Pure unit tests (no database): QR token, billing, overlap rule, validation.
 import { describe, it, expect } from 'vitest';
 import { createToken, verifyToken, newNonce } from '../src/services/qrToken.js';
-import { computeAmount, paidUntil } from '../src/services/billing.js';
+import { bookingPrice, overstayCharge, overstayMinutes } from '../src/services/billing.js';
+import { overlaps } from '../src/services/parking.js';
 import { validateBookingInput, normalizeMobile, firstName, maskVehicle } from '../src/services/validate.js';
 
 const SECRET = 'test-secret-1234567890';
@@ -44,43 +45,90 @@ describe('QR token', () => {
 });
 
 describe('billing', () => {
-  it('charges hours x rate with a minimum of 1 hour', () => {
-    expect(computeAmount(2, 100)).toBe(200);
-    expect(computeAmount(1, 100)).toBe(100);
-    expect(computeAmount(0, 100)).toBe(100);
+  const rules = { ratePerHour: 100, bufferMin: 5, blockMin: 15 };
+  const end = new Date('2026-12-13T11:30:00Z');
+  const at = (min) => new Date(end.getTime() + min * 60000);
+
+  it('prices a window by its length (Rs 25 per 15 minutes at Rs 100/hour)', () => {
+    expect(bookingPrice(90, 100)).toBe(150);
+    expect(bookingPrice(30, 100)).toBe(50);
+    expect(bookingPrice(15, 100)).toBe(25);
   });
 
-  it('computes paid-until from entry time', () => {
-    const entry = new Date('2026-12-13T10:00:00Z');
-    expect(paidUntil(entry, 2, 60).toISOString()).toBe('2026-12-13T12:00:00.000Z');
-    expect(paidUntil(entry, 2, 1).toISOString()).toBe('2026-12-13T10:02:00.000Z'); // demo mode
-    expect(paidUntil(null, 2, 60)).toBeNull();
+  it('charges nothing for leaving within the 5-minute grace', () => {
+    expect(overstayCharge(end, at(-20), rules)).toBe(0);
+    expect(overstayCharge(end, at(0), rules)).toBe(0);
+    expect(overstayCharge(end, at(5), rules)).toBe(0);
+  });
+
+  it('charges every started 15-minute block after the end once the grace is over', () => {
+    expect(overstayCharge(end, at(6), rules)).toBe(25);
+    expect(overstayCharge(end, at(15), rules)).toBe(25);
+    expect(overstayCharge(end, at(16), rules)).toBe(50);
+    expect(overstayCharge(end, at(61), rules)).toBe(125);
+  });
+
+  it('counts overstay minutes', () => {
+    expect(overstayMinutes(end, at(-3))).toBe(0);
+    expect(overstayMinutes(end, at(7.2))).toBe(7);
   });
 });
 
-describe('validation helpers', () => {
-  const valid = { name: '  Rahul   Sharma ', mobile: '+91 98765-43210', email: 'Rahul@Example.com', vehicleNo: 'mh 12 ab-1234', slot: '1', hours: '2' };
+describe('overlap rule', () => {
+  it('two windows overlap only if each starts before the other ends', () => {
+    expect(overlaps(0, 10, 5, 15)).toBe(true);
+    expect(overlaps(5, 15, 0, 10)).toBe(true);
+    expect(overlaps(0, 10, 10, 20)).toBe(false); // touching is fine
+    expect(overlaps(0, 10, 2, 3)).toBe(true);
+  });
+});
 
-  it('cleans valid input', () => {
-    expect(validateBookingInput(valid, { maxHours: 24 })).toEqual({
-      name: 'Rahul Sharma', mobile: '9876543210', email: 'rahul@example.com', vehicleNo: 'MH12AB1234', slot: 1, hours: 2,
+describe('validation', () => {
+  const rules = { stepMin: 15, minBookingMin: 30, maxBookingHours: 12, maxDaysAhead: 7 };
+  const now = new Date('2026-12-13T04:31:00Z'); // 10:01 IST
+  const t = (iso) => new Date(iso).toISOString();
+  const valid = {
+    name: '  Rahul   Sharma ', mobile: '+91 98765-43210', email: 'Rahul@Example.com', vehicleNo: 'mh 12 ab-1234', slot: '1',
+    payMethod: 'card', startAt: t('2026-12-13T04:30:00Z'), endAt: t('2026-12-13T06:00:00Z'),
+  };
+  const fieldsOf = (body) => {
+    try {
+      validateBookingInput(body, rules, now);
+      return [];
+    } catch (err) {
+      expect(err.status).toBe(400);
+      return Object.keys(err.fields).sort();
+    }
+  };
+
+  it('cleans valid input and works out the length', () => {
+    const out = validateBookingInput(valid, rules, now);
+    expect(out).toMatchObject({
+      name: 'Rahul Sharma', mobile: '9876543210', email: 'rahul@example.com', vehicleNo: 'MH12AB1234', slot: 1, payMethod: 'CARD', minutes: 90,
     });
   });
 
-  it('reports every invalid field', () => {
-    try {
-      validateBookingInput({ name: 'R', mobile: '12345', email: 'no', vehicleNo: '#', slot: 3, hours: 1.5 }, { maxHours: 24 });
-      throw new Error('should have thrown');
-    } catch (err) {
-      expect(err.status).toBe(400);
-      expect(Object.keys(err.fields).sort()).toEqual(['email', 'hours', 'mobile', 'name', 'slot', 'vehicleNo']);
-    }
+  it('reports every invalid personal field', () => {
+    expect(fieldsOf({ ...valid, name: 'R', mobile: '12345', email: 'no', vehicleNo: '#', slot: 3, payMethod: 'cash' }))
+      .toEqual(['email', 'mobile', 'name', 'payMethod', 'slot', 'vehicleNo']);
   });
 
-  it('rejects hours above the maximum', () => {
-    expect(() => validateBookingInput({ ...valid, hours: 25 }, { maxHours: 24 })).toThrow();
+  it('accepts the current 15-minute step as "start now"', () => {
+    expect(fieldsOf(valid)).toEqual([]);
   });
 
+  it('rejects times off the 15-minute grid, in the past, or too far ahead', () => {
+    expect(fieldsOf({ ...valid, startAt: t('2026-12-13T04:40:00Z') })).toEqual(['startAt']);
+    expect(fieldsOf({ ...valid, startAt: t('2026-12-13T04:15:00Z') })).toEqual(['startAt']);
+    expect(fieldsOf({ ...valid, startAt: t('2026-12-21T04:30:00Z'), endAt: t('2026-12-21T05:30:00Z') })).toEqual(['startAt']);
+    expect(fieldsOf({ ...valid, startAt: 'tomorrow' })).toEqual(['startAt']);
+  });
+
+  it('rejects windows that are too short or too long', () => {
+    expect(fieldsOf({ ...valid, endAt: t('2026-12-13T04:45:00Z') })).toEqual(['endAt']);
+    expect(fieldsOf({ ...valid, endAt: t('2026-12-13T04:30:00Z') })).toEqual(['endAt']);
+    expect(fieldsOf({ ...valid, endAt: t('2026-12-13T16:45:00Z') })).toEqual(['endAt']);
+  });
   it('normalizes mobile numbers', () => {
     expect(normalizeMobile('919876543210')).toBe('9876543210');
     expect(normalizeMobile('98765 43210')).toBe('9876543210');

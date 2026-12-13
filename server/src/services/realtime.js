@@ -28,6 +28,11 @@ export function emitAdminLog(entry) {
   io?.to(ROOMS.admins).emit('admin:log', entry);
 }
 
+// Server clock (moves when the admin jumps the demo clock): { now, offsetMs }.
+export function emitClock(clockInfo) {
+  io?.emit('clock', clockInfo);
+}
+
 export function emitGatewayStatus(status) {
   io?.emit('gateway:status', status);
 }

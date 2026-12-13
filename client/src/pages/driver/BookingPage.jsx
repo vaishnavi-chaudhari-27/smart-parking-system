@@ -1,19 +1,23 @@
-// One page per booking. It adapts to the booking state:
-// unpaid -> mock payment; paid -> QR pass with live status, timers and wrong-slot alerts.
+// One page per booking: QR pass, live status, countdowns for each phase of the time window,
+// cancel (before start) and the final bill. Rules: docs/booking_rules.md.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { DriverLayout, BookingBadge, Spinner, useToast } from '../../components/ui.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { api } from '../../lib/api.js';
 import { socket } from '../../lib/socket.js';
-import { useNow, useOnConnect } from '../../lib/hooks.js';
+import { useConfig, useNow, useOnConnect } from '../../lib/hooks.js';
 import { rememberBooking } from '../../lib/myBookings.js';
-import { formatINR, formatCountdown, formatDateTime, formatDuration, shortId, hoursLabel } from '../../lib/format.js';
+import {
+  formatINR, formatCountdown, formatDateTime, formatDuration, formatTime, formatWindow, minutesLabel, shortId, overstayEstimate,
+} from '../../lib/format.js';
+
+const ms = (d) => new Date(d).getTime();
 
 // Every step reached so far gets a tick; the latest reached step is highlighted.
 function Steps({ b }) {
-  const labels = ['Booked', 'Paid', 'Parked', 'Exited'];
-  const reached = b.status === 'COMPLETED' ? 3 : b.status === 'INSIDE' ? 2 : b.paid ? 1 : 0;
+  const labels = ['Booked & paid', 'Parked', 'Exited'];
+  const reached = b.status === 'COMPLETED' ? 2 : b.status === 'INSIDE' ? 1 : 0;
   return (
     <div className="steps" aria-label="Booking progress">
       {labels.map((label, i) => (
@@ -29,88 +33,108 @@ function Steps({ b }) {
   );
 }
 
-function Timer({ b, now }) {
-  if (b.status === 'RESERVED') {
-    const left = new Date(b.validUntil).getTime() - now;
+function TimerBox({ tone, title, sub, time }) {
+  return (
+    <div className={`timer-box tone-${tone}`}>
+      <div><b>{title}</b><div style={{ fontSize: 13 }}>{sub}</div></div>
+      <span className="t">{time}</span>
+    </div>
+  );
+}
+
+// Which phase of the window are we in? Each phase has its own countdown.
+function Timer({ b, now, config }) {
+  const start = ms(b.startAt);
+  const end = ms(b.endAt);
+  const opens = ms(b.entryOpensAt);
+  const freeUntil = ms(b.freeExitUntil);
+
+  if (b.status === 'BOOKED') {
+    if (now < opens) {
+      return <TimerBox tone="amber" title="Gate entry opens in" sub={`${formatWindow(b.startAt, b.endAt, now)} · entry from ${formatTime(opens)}`} time={formatCountdown(opens - now)} />;
+    }
     return (
-      <div className={`timer-box ${left < 5 * 60000 ? 'tone-red' : 'tone-amber'}`}>
-        <div>
-          <b>{b.paid ? 'Arrive at the gate within' : 'Complete payment within'}</b>
-          <div style={{ fontSize: 13 }}>Your slot is held until {formatDateTime(b.validUntil)}</div>
-        </div>
-        <span className="t">{formatCountdown(left)}</span>
-      </div>
+      <TimerBox
+        tone={end - now < 10 * 60000 ? 'red' : 'green'}
+        title="Entry open: scan your QR at the gate"
+        sub={`Booking ${now < start ? 'starts' : 'started'} at ${formatTime(start)} · enter before ${formatTime(end)}`}
+        time={formatCountdown(end - now)}
+      />
     );
   }
-  if (b.status === 'INSIDE' && b.paidUntil) {
-    const left = new Date(b.paidUntil).getTime() - now;
-    const over = left < 0;
+  if (b.status === 'INSIDE') {
+    if (now < end) {
+      return <TimerBox tone="blue" title="Parking time remaining" sub={`Entered ${formatTime(b.entryAt)} · booked until ${formatTime(end)}`} time={formatCountdown(end - now)} />;
+    }
+    if (now <= freeUntil) {
+      return <TimerBox tone="amber" title="Time is up. Leave free within" sub={`Booking ended at ${formatTime(end)} · ${config?.bufferMin ?? 5} min grace`} time={formatCountdown(freeUntil - now)} />;
+    }
+    const block = config?.overstayBlockMin ?? 15;
+    const extra = config ? overstayEstimate(b.endAt, now, config) : 0;
     return (
-      <div className={`timer-box ${over ? 'tone-red' : 'tone-blue'}`}>
-        <div>
-          <b>{over ? 'Over your booked time by' : 'Parking time remaining'}</b>
-          <div style={{ fontSize: 13 }}>Entered {formatDateTime(b.entryAt)} · paid for {hoursLabel(b.hours, b.minutesPerBilledHour)}</div>
-        </div>
-        <span className="t">{over ? '+' : ''}{formatCountdown(Math.abs(left))}</span>
-      </div>
+      <TimerBox
+        tone="red"
+        title={`Overstay: ${formatINR(extra)} so far`}
+        sub={`Booking ended at ${formatTime(end)} · ${formatINR(Math.round((block / 60) * (config?.ratePerHour ?? 0)))} per started ${block} min, paid at exit`}
+        time={`+${formatCountdown(now - end)}`}
+      />
     );
   }
   if (b.status === 'COMPLETED' && b.entryAt && b.exitAt) {
     return (
-      <div className="timer-box tone-green">
-        <div><b>Thanks for parking with us</b><div style={{ fontSize: 13 }}>Exited {formatDateTime(b.exitAt)}</div></div>
-        <span className="t" style={{ fontSize: 20 }}>{formatDuration(new Date(b.exitAt) - new Date(b.entryAt))}</span>
-      </div>
+      <TimerBox
+        tone="green"
+        title="Thanks for parking with us"
+        sub={`Exited ${formatDateTime(b.exitAt)}${b.extraAmount ? ` · overstay ${b.overstayMin} min, ${formatINR(b.extraAmount)} charged` : ''}`}
+        time={<span style={{ fontSize: 20, whiteSpace: 'nowrap' }}>{formatDuration(ms(b.exitAt) - ms(b.entryAt))}</span>}
+      />
     );
   }
   return null;
 }
 
-function Payment({ b, onPaid }) {
-  const [method, setMethod] = useState('UPI');
-  const [paying, setPaying] = useState(false);
+function CancelBox({ b, onCancelled }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function pay() {
-    setPaying(true);
+  async function cancel() {
+    setBusy(true);
     setError('');
     try {
-      await new Promise((r) => setTimeout(r, 900)); // a short "processing" moment, like a real gateway
-      onPaid(await api(`/bookings/${b.id}/pay`, { method: 'POST' }));
+      onCancelled(await api(`/bookings/${b.id}/cancel`, { method: 'POST' }));
     } catch (err) {
       setError(err.message);
+      setConfirm(false);
     } finally {
-      setPaying(false);
+      setBusy(false);
     }
   }
 
   return (
     <section className="card stack">
-      <div className="card-title"><Icon name="rupee" size={18} /> Payment</div>
-      <div className="price-bar">
-        <div>
-          <div className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Amount due</div>
-          <div className="amount">{formatINR(b.amount)}</div>
-        </div>
-        <div className="muted" style={{ fontSize: 13, textAlign: 'right' }}>Slot {b.slot} · {b.hours} h<br />{b.vehicleNo}</div>
-      </div>
-      <div className="pay-methods" role="radiogroup" aria-label="Payment method">
-        {['UPI', 'Card', 'Wallet'].map((m) => (
-          <button key={m} type="button" role="radio" aria-checked={method === m} className={method === m ? 'active' : ''} onClick={() => setMethod(m)}>{m}</button>
-        ))}
-      </div>
       {error && <div className="alert tone-red"><Icon name="alert" /><div>{error}</div></div>}
-      <button className="btn btn-success btn-lg btn-block" onClick={pay} disabled={paying}>
-        {paying ? <><Spinner /> Processing payment…</> : <>Pay {formatINR(b.amount)} with {method}</>}
-      </button>
-      <p className="muted" style={{ fontSize: 12.5, textAlign: 'center' }}>Demo payment. No real money is charged.</p>
+      {confirm ? (
+        <>
+          <div>Cancel this booking? {formatINR(b.amount)} will be refunded to your {b.payMethod}.</div>
+          <div className="row">
+            <button className="btn btn-danger" onClick={cancel} disabled={busy}>{busy ? <Spinner size={14} /> : null} Yes, cancel booking</button>
+            <button className="btn" onClick={() => setConfirm(false)} disabled={busy}>Keep it</button>
+          </div>
+        </>
+      ) : (
+        <div className="row between">
+          <span className="muted" style={{ fontSize: 13.5 }}>Plans changed? Cancel before {formatTime(b.startAt)} for a full refund.</span>
+          <button className="btn btn-sm" onClick={() => setConfirm(true)}>Cancel booking</button>
+        </div>
+      )}
     </section>
   );
 }
 
-function Pass({ b }) {
+function Pass({ b, now }) {
   const toast = useToast();
-  const active = b.status === 'RESERVED' || b.status === 'INSIDE';
+  const active = b.status === 'BOOKED' || b.status === 'INSIDE';
 
   async function copyId() {
     try {
@@ -153,10 +177,14 @@ function Pass({ b }) {
         <div className="kv">
           <div><span>Booking ID</span><b className="mono">#{shortId(b.id)}</b></div>
           <div><span>Status</span><BookingBadge status={b.status} /></div>
-          <div><span>Duration</span><b>{hoursLabel(b.hours, b.minutesPerBilledHour)}</b></div>
-          <div><span>Amount paid</span><b>{formatINR(b.amount)}</b></div>
+          <div><span>Booked time</span><b>{formatWindow(b.startAt, b.endAt, now)}</b></div>
+          <div><span>Duration</span><b>{minutesLabel(b.minutes)}</b></div>
           <div><span>Entry</span><b>{formatDateTime(b.entryAt)}</b></div>
           <div><span>Exit</span><b>{formatDateTime(b.exitAt)}</b></div>
+          <div><span>Paid ({b.payMethod})</span><b>{formatINR(b.amount)}</b></div>
+          {b.extraAmount > 0 && <div><span>Overstay ({b.overstayMin} min)</span><b>+ {formatINR(b.extraAmount)}</b></div>}
+          {b.refundAmount > 0 && <div><span>Refunded</span><b>− {formatINR(b.refundAmount)}</b></div>}
+          {(b.extraAmount > 0 || b.refundAmount > 0) && <div><span>Total</span><b>{formatINR(b.totalPaid)}</b></div>}
         </div>
       </div>
     </section>
@@ -169,6 +197,7 @@ export default function BookingPage() {
   const [error, setError] = useState('');
   const [alert, setAlert] = useState(null);
   const now = useNow(1000);
+  const config = useConfig();
 
   useEffect(() => {
     let alive = true;
@@ -217,6 +246,8 @@ export default function BookingPage() {
   }
   if (!b) return <DriverLayout><div className="center-empty"><Spinner /> Loading your booking…</div></DriverLayout>;
 
+  const canCancel = b.status === 'BOOKED' && !b.pendingAction && now < ms(b.startAt);
+
   return (
     <DriverLayout>
       <div className="row between">
@@ -237,12 +268,16 @@ export default function BookingPage() {
         <div className="alert tone-blue"><Icon name="gate" size={22} /><div><strong>Gate is opening</strong>Drive safe!</div></div>
       )}
       {b.status === 'EXPIRED' && (
-        <div className="alert tone-gray"><Icon name="clock" size={22} /><div><strong>This booking expired</strong>The hold time ran out. <Link to="/">Book again</Link>.</div></div>
+        <div className="alert tone-gray"><Icon name="clock" size={22} /><div><strong>This booking expired</strong>The car did not enter before {formatTime(b.endAt)}, so the time was not used (no refund). <Link to="/book">Book again</Link>.</div></div>
+      )}
+      {b.status === 'CANCELLED' && (
+        <div className="alert tone-gray"><Icon name="check" size={22} /><div><strong>Booking cancelled</strong>{formatINR(b.refundAmount)} refunded to your {b.payMethod}. <Link to="/book">Book another time</Link>.</div></div>
       )}
 
       <section className="card"><Steps b={b} /></section>
-      <Timer b={b} now={now} />
-      {b.status === 'RESERVED' && !b.paid ? <Payment b={b} onPaid={setB} /> : <Pass b={b} />}
+      <Timer b={b} now={now} config={config} />
+      <Pass b={b} now={now} />
+      {canCancel && <CancelBox b={b} onCancelled={setB} />}
     </DriverLayout>
   );
 }

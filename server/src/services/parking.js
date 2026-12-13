@@ -1,6 +1,18 @@
-// Core parking logic: bookings, payment, QR scans, gate events, slot sensors, expiry.
-// These handlers are shared by the real gateway (bridge) and the admin simulator,
-// so the simulator exercises exactly the same code as the hardware.
+// Core parking logic. The whole algorithm is five rules (docs/booking_rules.md):
+//
+//  1. A booking is a paid time window [start, end] on one slot (15-minute steps).
+//     Price = minutes / 60 x rate. Paying creates the booking.
+//  2. Each booking blocks its slot from (start - 5 min) to (end + 5 min). Two blocked
+//     windows on one slot may not overlap:  aStart < bEnd  AND  bStart < aEnd.
+//     A car that is still inside keeps its slot until it leaves.
+//  3. The gate lets a car in from (start - 5 min) until end, and out at any time.
+//     Not entered by end -> EXPIRED. Cancelled before start -> refunded.
+//  4. Leaving after (end + 5 min) costs one block price per started 15 minutes after end.
+//  5. A slot's status = sensor + clock: OCCUPIED / WRONG_SLOT if the sensor sees a car,
+//     RESERVED while a booking window is active (from start - 5 min), else AVAILABLE.
+//
+// "5 min" is config.bufferMin. All times come from clock.now() (demo clock aware).
+// The same handlers serve the real gateway (bridge) and the admin simulator.
 import mongoose from 'mongoose';
 import QRCode from 'qrcode';
 import { config } from '../config.js';
@@ -8,28 +20,37 @@ import { AppError } from '../errors.js';
 import { Slot } from '../models/Slot.js';
 import { Booking } from '../models/Booking.js';
 import { createToken, verifyToken, newNonce } from './qrToken.js';
-import { computeAmount, paidUntil } from './billing.js';
+import { bookingPrice, overstayCharge, overstayMinutes } from './billing.js';
 import { validateBookingInput, normalizeMobile, firstName, maskVehicle } from './validate.js';
 import { logEvent } from './eventLog.js';
-import { emitSlots, emitBooking, emitKiosk } from './realtime.js';
+import { emitSlots, emitBooking, emitKiosk, emitClock } from './realtime.js';
 import * as gateway from './gateway.js';
+import * as clock from './clock.js';
 
-const ACTIVE = ['RESERVED', 'INSIDE'];
+const ACTIVE = ['BOOKED', 'INSIDE'];
 const SLOT_NUMBERS = [1, 2];
+const MIN = 60 * 1000;
+const bufferMs = () => config.bufferMin * MIN;
 
 const DENY_TEXT = {
   INVALID_QR: 'Invalid QR code.',
-  NOT_PAID: 'Payment pending. Please complete the payment first.',
   ALREADY_USED: 'This QR code has already been used.',
   BOOKING_EXPIRED: 'This booking has expired.',
   BOOKING_CANCELLED: 'This booking was cancelled.',
+  TOO_EARLY: 'Too early. Entry opens 5 minutes before your booking starts.',
+  SLOT_NOT_FREE: 'Your slot is not free yet. Please wait a moment.',
   GATE_OFFLINE: 'The gate is offline. Please wait.',
   SLOT_STILL_OCCUPIED: 'Your slot still shows a car. Please check and try again.',
 };
 
+export function formatTime(d) {
+  return new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: config.timeZone });
+}
+
 // ---------------------------------------------------------------------------
-// Serial execution: gateway events, scans and expiry run one at a time, so two
-// events can never interleave their database reads and writes.
+// Serial execution: bookings, scans, gate/slot events and the clock tick run one at a
+// time, so the overlap check and the insert of a booking can never interleave with
+// another request (no double booking).
 let queue = Promise.resolve();
 function serialized(fn) {
   const run = queue.then(fn, fn);
@@ -38,7 +59,31 @@ function serialized(fn) {
 }
 
 // ---------------------------------------------------------------------------
-// Slots
+// Rule 2: blocked windows and the overlap test
+
+export function overlaps(aStart, aEnd, bStart, bEnd) {
+  return aStart < bEnd && bStart < aEnd;
+}
+
+function blockedFrom(b) {
+  return new Date(b.startAt).getTime() - bufferMs();
+}
+
+function blockedUntil(b, nowMs) {
+  const end = new Date(b.endAt).getTime();
+  // A car still inside keeps its slot until it actually leaves (overstay).
+  return (b.status === 'INSIDE' ? Math.max(end, nowMs) : end) + bufferMs();
+}
+
+async function findConflict(slot, startAt, endAt, nowMs) {
+  const from = startAt.getTime() - bufferMs();
+  const until = endAt.getTime() + bufferMs();
+  const candidates = await Booking.find({ slot, status: { $in: ACTIVE }, startAt: { $lt: new Date(until + bufferMs()) } });
+  return candidates.find((b) => overlaps(from, until, blockedFrom(b), blockedUntil(b, nowMs))) || null;
+}
+
+// ---------------------------------------------------------------------------
+// Slots (rule 5)
 
 export async function ensureSlots() {
   for (const number of SLOT_NUMBERS) {
@@ -46,13 +91,21 @@ export async function ensureSlots() {
   }
 }
 
-export function publicSlot(s) {
-  return { number: s.number, status: s.status, updatedAt: s.updatedAt };
-}
+const windowOf = (b) => (b ? { startAt: b.startAt, endAt: b.endAt } : null);
 
+// Public view of the slots: status plus the current and the next booked window (no names).
 export async function getSlots() {
-  const slots = await Slot.find().sort({ number: 1 });
-  return slots.map(publicSlot);
+  const nowMs = clock.nowMs();
+  const [slots, active] = await Promise.all([
+    Slot.find().sort({ number: 1 }),
+    Booking.find({ status: { $in: ACTIVE } }).sort({ startAt: 1 }),
+  ]);
+  return slots.map((s) => {
+    const mine = active.filter((b) => b.slot === s.number);
+    const current = mine.find((b) => String(b._id) === String(s.currentBooking)) || null;
+    const next = mine.find((b) => b.status === 'BOOKED' && b !== current && new Date(b.startAt).getTime() > nowMs) || null;
+    return { number: s.number, status: s.status, updatedAt: s.updatedAt, current: windowOf(current), next: windowOf(next) };
+  });
 }
 
 async function broadcastSlots() {
@@ -62,38 +115,29 @@ async function broadcastSlots() {
 // Buzzer silenced by an admin stays off until every wrong-slot condition has cleared.
 let buzzerSilenced = false;
 
-// Recomputes the status of every slot from the sensor state and the bookings,
-// then drives the buzzer, kiosk and driver alerts for wrong-slot changes.
-//   sensor occupied + an INSIDE booking for this slot   -> OCCUPIED
-//   sensor occupied + no INSIDE booking for this slot   -> WRONG_SLOT
-//   sensor free + an active booking holds the slot      -> RESERVED
-//   sensor free + no active booking                     -> AVAILABLE
-async function refreshSlots(source) {
+// Recomputes every slot from the sensor and the clock, then drives the buzzer, kiosk
+// and driver alerts for wrong-slot changes. Runs inside the serial queue.
+async function refreshSlots(source, { broadcast = false } = {}) {
+  const nowMs = clock.nowMs();
   const slots = await Slot.find().sort({ number: 1 });
-  const inside = await Booking.find({ status: 'INSIDE' });
+  const active = await Booking.find({ status: { $in: ACTIVE } });
+  const inside = active.filter((b) => b.status === 'INSIDE');
   const transitions = [];
 
   for (const slot of slots) {
-    let currentBooking = slot.currentBooking;
-    if (currentBooking && !(await Booking.exists({ _id: currentBooking, status: { $in: ACTIVE } }))) {
-      currentBooking = null;
-    }
+    const insideHere = inside.find((b) => b.slot === slot.number);
+    const windowNow = active.find(
+      (b) => b.slot === slot.number && b.status === 'BOOKED' && blockedFrom(b) <= nowMs && nowMs < new Date(b.endAt).getTime()
+    );
+    const current = insideHere || windowNow || null;
     let status;
-    if (slot.sensorOccupied) {
-      status = inside.some((b) => b.slot === slot.number) ? 'OCCUPIED' : 'WRONG_SLOT';
-    } else {
-      status = currentBooking ? 'RESERVED' : 'AVAILABLE';
-    }
-    const cbChanged = String(currentBooking) !== String(slot.currentBooking);
-    if (status !== slot.status || cbChanged) {
-      // Conditional update so a booking created in the meantime is never overwritten.
-      const res = await Slot.updateOne(
-        { _id: slot._id, status: slot.status, currentBooking: slot.currentBooking },
-        { $set: { status, currentBooking } }
-      );
-      if (res.modifiedCount === 1 && status !== slot.status) {
-        transitions.push({ number: slot.number, from: slot.status, to: status });
-      }
+    if (slot.sensorOccupied) status = insideHere ? 'OCCUPIED' : 'WRONG_SLOT';
+    else status = current ? 'RESERVED' : 'AVAILABLE';
+
+    const currentBooking = current ? current._id : null;
+    if (status !== slot.status || String(currentBooking) !== String(slot.currentBooking)) {
+      await Slot.updateOne({ _id: slot._id }, { $set: { status, currentBooking } });
+      if (status !== slot.status) transitions.push({ number: slot.number, from: slot.status, to: status });
     }
   }
 
@@ -129,18 +173,19 @@ async function refreshSlots(source) {
     gateway.sendCommand(wantBuzzer ? 'BUZZ:ON' : 'BUZZ:OFF');
   }
 
-  if (transitions.length) await broadcastSlots();
-  return fresh.map(publicSlot);
+  if (transitions.length || broadcast) await broadcastSlots();
 }
 
 // ---------------------------------------------------------------------------
-// Bookings
+// Bookings (rules 1 and 3)
 
 export function tokenFor(b) {
   return createToken(String(b._id), b.qrNonce, config.qrSecret);
 }
 
 export async function bookingView(b, { withQr = true } = {}) {
+  const start = new Date(b.startAt).getTime();
+  const end = new Date(b.endAt).getTime();
   const view = {
     id: String(b._id),
     name: b.name,
@@ -148,22 +193,28 @@ export async function bookingView(b, { withQr = true } = {}) {
     email: b.email,
     vehicleNo: b.vehicleNo,
     slot: b.slot,
-    hours: b.hours,
+    startAt: b.startAt,
+    endAt: b.endAt,
+    minutes: b.minutes,
+    entryOpensAt: new Date(start - bufferMs()),
+    freeExitUntil: new Date(end + bufferMs()),
     amount: b.amount,
-    paid: b.paid,
+    payMethod: b.payMethod,
     paidAt: b.paidAt,
     status: b.status,
     pendingAction: b.pendingAction,
     entryAt: b.entryAt,
     exitAt: b.exitAt,
+    overstayMin: b.overstayMin,
+    extraAmount: b.extraAmount,
+    refundAmount: b.refundAmount,
+    totalPaid: b.amount + b.extraAmount - b.refundAmount,
+    cancelledAt: b.cancelledAt,
     createdAt: b.createdAt,
-    validUntil: b.validUntil,
-    paidUntil: paidUntil(b.entryAt, b.hours, config.minutesPerBilledHour),
-    minutesPerBilledHour: config.minutesPerBilledHour,
     qrToken: null,
     qrDataUrl: null,
   };
-  if (withQr && b.paid && ACTIVE.includes(b.status)) {
+  if (withQr && ACTIVE.includes(b.status)) {
     view.qrToken = tokenFor(b);
     view.qrDataUrl = await QRCode.toDataURL(view.qrToken, { width: 320, margin: 2, errorCorrectionLevel: 'M' });
   }
@@ -178,57 +229,67 @@ function assertObjectId(id) {
   if (!mongoose.isValidObjectId(id)) throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
 }
 
-export async function createBooking(body) {
-  const input = validateBookingInput(body, { maxHours: config.maxHours });
-  const bookingId = new mongoose.Types.ObjectId();
-
-  // Atomically claim the slot: only succeeds if it is AVAILABLE right now.
-  const slot = await Slot.findOneAndUpdate(
-    { number: input.slot, status: 'AVAILABLE' },
-    { $set: { status: 'RESERVED', currentBooking: bookingId } },
-    { returnDocument: 'after' }
-  );
-  if (!slot) throw new AppError(409, 'SLOT_UNAVAILABLE', `Slot ${input.slot} is not available.`);
-
-  let booking;
-  try {
-    booking = await Booking.create({
-      _id: bookingId,
-      ...input,
-      amount: computeAmount(input.hours, config.ratePerHour),
+// Pay + book in one step: the booking only exists once it is paid (payment is simulated).
+export function createBooking(body) {
+  return serialized(async () => {
+    const now = clock.now();
+    const input = validateBookingInput(body, config, now);
+    const clash = await findConflict(input.slot, input.startAt, input.endAt, now.getTime());
+    if (clash) {
+      throw new AppError(
+        409,
+        'SLOT_TAKEN',
+        `Slot ${input.slot} is already booked from ${formatTime(clash.startAt)} to ${formatTime(clash.endAt)}. Please choose another time or slot.`,
+        { slot: input.slot, startAt: clash.startAt, endAt: clash.endAt }
+      );
+    }
+    const booking = await Booking.create({
+      name: input.name,
+      mobile: input.mobile,
+      email: input.email,
+      vehicleNo: input.vehicleNo,
+      slot: input.slot,
+      startAt: input.startAt,
+      endAt: input.endAt,
+      minutes: input.minutes,
+      amount: bookingPrice(input.minutes, config.ratePerHour),
+      payMethod: input.payMethod,
+      paidAt: now,
       qrNonce: newNonce(),
-      validUntil: new Date(Date.now() + config.reservationHoldMin * 60 * 1000),
     });
-  } catch (err) {
-    await Slot.updateOne({ number: input.slot, currentBooking: bookingId }, { $set: { status: 'AVAILABLE', currentBooking: null } });
-    throw err;
-  }
-
-  await logEvent('api', 'BOOKING_CREATED', { bookingId: String(booking._id), slot: booking.slot, hours: booking.hours, amount: booking.amount });
-  await broadcastSlots();
-  return bookingView(booking);
+    const id = String(booking._id);
+    await logEvent('api', 'BOOKING_CREATED', {
+      bookingId: id, slot: booking.slot, startAt: booking.startAt, endAt: booking.endAt, amount: booking.amount,
+    });
+    await logEvent('api', 'PAYMENT_RECEIVED', { bookingId: id, amount: booking.amount, method: booking.payMethod, mock: true });
+    await refreshSlots('api', { broadcast: true });
+    return bookingView(booking);
+  });
 }
 
-export async function payBooking(id) {
-  assertObjectId(id);
-  const now = new Date();
-  const booking = await Booking.findOneAndUpdate(
-    { _id: id, status: 'RESERVED', paid: false, validUntil: { $gt: now } },
-    { $set: { paid: true, paidAt: now } },
-    { returnDocument: 'after' }
-  );
-  if (!booking) {
-    const existing = await Booking.findById(id);
-    if (!existing) throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
-    if (existing.paid) return bookingView(existing); // paying twice is harmless
-    if (existing.status === 'EXPIRED' || existing.validUntil <= now) {
-      throw new AppError(410, 'BOOKING_EXPIRED', 'This booking has expired. Please book again.');
+// Cancel before the start time: full refund (simulated). The window becomes free again.
+export function cancelBooking(id) {
+  return serialized(async () => {
+    assertObjectId(id);
+    const now = clock.now();
+    const booking = await Booking.findById(id);
+    if (!booking) throw new AppError(404, 'BOOKING_NOT_FOUND', 'Booking not found.');
+    if (booking.status === 'CANCELLED') return bookingView(booking); // cancelling twice is harmless
+    if (booking.status !== 'BOOKED' || booking.pendingAction) {
+      throw new AppError(409, 'CANNOT_CANCEL', 'Only a booking that has not been used yet can be cancelled.');
     }
-    throw new AppError(409, 'CANNOT_PAY', `A booking in status ${existing.status} cannot be paid.`);
-  }
-  await logEvent('api', 'PAYMENT_RECEIVED', { bookingId: String(booking._id), amount: booking.amount, mock: true });
-  await pushBooking(booking);
-  return bookingView(booking);
+    if (now >= booking.startAt) {
+      throw new AppError(409, 'CANNOT_CANCEL', 'The booking has already started and can no longer be cancelled.');
+    }
+    booking.status = 'CANCELLED';
+    booking.cancelledAt = now;
+    booking.refundAmount = booking.amount;
+    await booking.save();
+    await logEvent('api', 'BOOKING_CANCELLED', { bookingId: id, slot: booking.slot, refund: booking.refundAmount, mock: true });
+    await pushBooking(booking);
+    await refreshSlots('api', { broadcast: true });
+    return bookingView(booking);
+  });
 }
 
 export async function getBooking(id) {
@@ -245,18 +306,45 @@ export async function lookupBooking(mobile, id) {
   return bookingView(booking);
 }
 
+// Booked windows between two times, for the booking page timeline. No personal data.
+export async function getSchedule(fromIso, toIso) {
+  const nowMs = clock.nowMs();
+  const from = new Date(fromIso || nowMs);
+  const to = new Date(toIso || from.getTime() + 24 * 3600 * 1000);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from || to - from > 9 * 24 * 3600 * 1000) {
+    throw new AppError(400, 'BAD_RANGE', 'from/to must be a valid range of at most 9 days.');
+  }
+  const list = await Booking.find({
+    status: { $in: ACTIVE },
+    startAt: { $lt: new Date(to.getTime() + bufferMs()) },
+  }).sort({ startAt: 1 });
+  return list
+    .filter((b) => blockedUntil(b, nowMs) > from.getTime() - bufferMs())
+    .map((b) => ({
+      slot: b.slot,
+      status: b.status,
+      startAt: b.startAt,
+      endAt: b.endAt,
+      blockedFrom: new Date(blockedFrom(b)),
+      blockedUntil: new Date(blockedUntil(b, nowMs)),
+    }));
+}
+
 export async function listBookings(limit = 50) {
   const bookings = await Booking.find().sort({ createdAt: -1 }).limit(Math.min(Number(limit) || 50, 200));
   return Promise.all(bookings.map((b) => bookingView(b, { withQr: false })));
 }
 
+// Money received: booking amounts + overstay charges - refunds.
 export async function revenueTotal() {
-  const [row] = await Booking.aggregate([{ $match: { paid: true } }, { $group: { _id: null, total: { $sum: '$amount' } } }]);
+  const [row] = await Booking.aggregate([
+    { $group: { _id: null, total: { $sum: { $subtract: [{ $add: ['$amount', '$extraAmount'] }, '$refundAmount'] } } } },
+  ]);
   return row?.total ?? 0;
 }
 
 // ---------------------------------------------------------------------------
-// QR scans at the gate
+// QR scans at the gate (rule 3)
 
 const lastScanAt = new Map();
 export function resetScanMemory() {
@@ -264,17 +352,17 @@ export function resetScanMemory() {
   buzzerSilenced = false;
 }
 
-async function deny(source, reason, booking = null) {
+async function deny(source, reason, booking = null, text = DENY_TEXT[reason]) {
   const bookingId = booking ? String(booking._id) : null;
   await logEvent(source, 'SCAN_DENIED', { reason, bookingId });
-  emitKiosk({ type: 'DENIED', reason, text: DENY_TEXT[reason], name: booking ? firstName(booking.name) : undefined });
+  emitKiosk({ type: 'DENIED', reason, text, name: booking ? firstName(booking.name) : undefined });
   return { result: 'DENIED', reason, bookingId };
 }
 
 async function startGateAction(booking, action, source) {
   if (source !== 'sim' && !gateway.isGateOnline()) return deny(source, 'GATE_OFFLINE', booking);
 
-  const fromStatus = action === 'ENTRY' ? 'RESERVED' : 'INSIDE';
+  const fromStatus = action === 'ENTRY' ? 'BOOKED' : 'INSIDE';
   const updated = await Booking.findOneAndUpdate(
     { _id: booking._id, status: fromStatus, pendingAction: null },
     { $set: { pendingAction: action } },
@@ -286,13 +374,20 @@ async function startGateAction(booking, action, source) {
   const cmd = gateway.sendCommand('GATE:OPEN');
   const name = firstName(booking.name);
   await logEvent(source, action === 'ENTRY' ? 'SCAN_ENTRY' : 'SCAN_EXIT', { bookingId, slot: booking.slot, commandDelivered: cmd.delivered });
-  emitKiosk({
-    type: action === 'ENTRY' ? 'WELCOME' : 'GOODBYE',
-    name,
-    slot: booking.slot,
-    vehicle: maskVehicle(booking.vehicleNo),
-    text: action === 'ENTRY' ? `Welcome, ${name}! Please proceed to slot ${booking.slot}.` : `Thank you, ${name}. Drive safe.`,
-  });
+  if (action === 'ENTRY') {
+    emitKiosk({
+      type: 'WELCOME', name, slot: booking.slot, vehicle: maskVehicle(booking.vehicleNo), endAt: booking.endAt,
+      text: `Welcome, ${name}! Please proceed to slot ${booking.slot}.`,
+    });
+  } else {
+    const extra = overstayCharge(booking.endAt, clock.now(), {
+      ratePerHour: config.ratePerHour, bufferMin: config.bufferMin, blockMin: config.overstayBlockMin,
+    });
+    emitKiosk({
+      type: 'GOODBYE', name, slot: booking.slot, vehicle: maskVehicle(booking.vehicleNo), extraAmount: extra,
+      text: extra > 0 ? `Thank you, ${name}. Overstay charge ${extra} rupees. Drive safe.` : `Thank you, ${name}. Drive safe.`,
+    });
+  }
   await pushBooking(updated);
   return { result: action, bookingId, slot: booking.slot };
 }
@@ -302,19 +397,20 @@ export function handleScan(token, { source = 'gateway' } = {}) {
     const parsed = verifyToken(token, config.qrSecret);
     if (!parsed || !mongoose.isValidObjectId(parsed.bookingId)) return deny(source, 'INVALID_QR');
 
-    const now = Date.now();
+    // Debounce uses real time: it is about the camera seeing the same QR twice.
+    const realNow = Date.now();
     const last = lastScanAt.get(parsed.bookingId);
-    if (last && now - last < config.scanDebounceSec * 1000) {
+    if (last && realNow - last < config.scanDebounceSec * 1000) {
       return { result: 'IGNORED', reason: 'DEBOUNCED', bookingId: parsed.bookingId };
     }
-    lastScanAt.set(parsed.bookingId, now);
+    lastScanAt.set(parsed.bookingId, realNow);
 
     const booking = await Booking.findById(parsed.bookingId);
     if (!booking || booking.qrNonce !== parsed.nonce) return deny(source, 'INVALID_QR');
     const bookingId = String(booking._id);
-
     if (booking.pendingAction) return { result: 'IGNORED', reason: 'ACTION_PENDING', bookingId };
 
+    const nowMs = clock.nowMs();
     switch (booking.status) {
       case 'COMPLETED':
         return deny(source, 'ALREADY_USED', booking);
@@ -322,12 +418,23 @@ export function handleScan(token, { source = 'gateway' } = {}) {
         return deny(source, 'BOOKING_EXPIRED', booking);
       case 'CANCELLED':
         return deny(source, 'BOOKING_CANCELLED', booking);
-      case 'RESERVED':
-        if (!booking.paid) return deny(source, 'NOT_PAID', booking);
-        if (booking.validUntil.getTime() <= now) return deny(source, 'BOOKING_EXPIRED', booking);
+      case 'BOOKED': {
+        const opensAt = blockedFrom(booking);
+        if (nowMs < opensAt) {
+          return deny(source, 'TOO_EARLY', booking,
+            `Too early. Your booking starts at ${formatTime(booking.startAt)}. Entry opens at ${formatTime(opensAt)}.`);
+        }
+        if (nowMs >= new Date(booking.endAt).getTime()) return deny(source, 'BOOKING_EXPIRED', booking);
+        // The previous car may still be in the slot (overstay): never let two cars into one slot.
+        const slot = await Slot.findOne({ number: booking.slot });
+        const otherInside = await Booking.exists({ slot: booking.slot, status: 'INSIDE', _id: { $ne: booking._id } });
+        if (slot?.sensorOccupied || otherInside) {
+          return deny(source, 'SLOT_NOT_FREE', booking, `Slot ${booking.slot} is not free yet. Please wait a moment.`);
+        }
         return startGateAction(booking, 'ENTRY', source);
+      }
       case 'INSIDE': {
-        if (booking.entryAt && now - booking.entryAt.getTime() < config.minStaySec * 1000) {
+        if (booking.entryAt && nowMs - new Date(booking.entryAt).getTime() < config.minStaySec * 1000) {
           return { result: 'IGNORED', reason: 'TOO_SOON_AFTER_ENTRY', bookingId };
         }
         if (config.strictExitCheck) {
@@ -343,20 +450,13 @@ export function handleScan(token, { source = 'gateway' } = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Gate events from the ESP32 (via the bridge) or the simulator
+// Gate events from the ESP32 (via the bridge) or the simulator (rule 4 at exit)
 
 async function completeGateAction(action, source) {
-  const now = new Date();
-  const update = action === 'ENTRY'
-    ? { status: 'INSIDE', entryAt: now, pendingAction: null }
-    : { status: 'COMPLETED', exitAt: now, pendingAction: null };
-  const booking = await Booking.findOneAndUpdate(
-    { pendingAction: action },
-    { $set: update },
-    { sort: { updatedAt: 1 }, returnDocument: 'after' }
-  );
+  const now = clock.now();
+  const pending = await Booking.findOne({ pendingAction: action }).sort({ updatedAt: 1 });
 
-  if (!booking) {
+  if (!pending) {
     const opposite = await Booking.findOne({ pendingAction: action === 'ENTRY' ? 'EXIT' : 'ENTRY' });
     if (opposite) {
       const expected = opposite.pendingAction;
@@ -371,11 +471,29 @@ async function completeGateAction(action, source) {
     return { ok: false, reason: 'NO_PENDING_ACTION' };
   }
 
-  const bookingId = String(booking._id);
-  await logEvent(source, action === 'ENTRY' ? 'ENTRY_DONE' : 'EXIT_DONE', { bookingId, slot: booking.slot });
-  await pushBooking(booking);
-  await refreshSlots(source);
-  return { ok: true, bookingId, status: booking.status };
+  if (action === 'ENTRY') {
+    Object.assign(pending, { status: 'INSIDE', entryAt: now, pendingAction: null });
+  } else {
+    const extra = overstayCharge(pending.endAt, now, {
+      ratePerHour: config.ratePerHour, bufferMin: config.bufferMin, blockMin: config.overstayBlockMin,
+    });
+    Object.assign(pending, {
+      status: 'COMPLETED', exitAt: now, pendingAction: null,
+      overstayMin: overstayMinutes(pending.endAt, now), extraAmount: extra,
+    });
+  }
+  await pending.save();
+
+  const bookingId = String(pending._id);
+  await logEvent(source, action === 'ENTRY' ? 'ENTRY_DONE' : 'EXIT_DONE', {
+    bookingId, slot: pending.slot, ...(action === 'EXIT' ? { overstayMin: pending.overstayMin, extraAmount: pending.extraAmount } : {}),
+  });
+  if (action === 'EXIT' && pending.extraAmount > 0) {
+    await logEvent(source, 'OVERSTAY_CHARGED', { bookingId, minutes: pending.overstayMin, amount: pending.extraAmount, mock: true });
+  }
+  await pushBooking(pending);
+  await refreshSlots(source, { broadcast: true });
+  return { ok: true, bookingId, status: pending.status };
 }
 
 export function handleGateEvent(event, { source = 'gateway' } = {}) {
@@ -420,28 +538,26 @@ export function handleSlotEvent(slotNumber, occupied, distCm = null, { source = 
     const dist = Number.isFinite(Number(distCm)) && distCm !== null ? Number(distCm) : null;
     await Slot.updateOne({ number }, { $set: { sensorOccupied: Boolean(occupied), lastDistanceCm: dist } });
     await logEvent(source, 'SLOT_SENSOR', { slot: number, occupied: Boolean(occupied), distCm: dist });
-    return refreshSlots(source);
+    await refreshSlots(source);
+    return getSlots();
   });
 }
 
 // ---------------------------------------------------------------------------
-// Reservation expiry (runs periodically)
+// Clock tick (runs every few seconds): expire missed bookings, update RESERVED/AVAILABLE.
 
-export function expireReservations(now = new Date()) {
+export function tick() {
   return serialized(async () => {
-    const stale = await Booking.find({ status: 'RESERVED', pendingAction: null, validUntil: { $lte: now } });
-    if (!stale.length) return 0;
-    await Booking.updateMany(
-      { _id: { $in: stale.map((b) => b._id) }, status: 'RESERVED', pendingAction: null },
-      { $set: { status: 'EXPIRED' } }
-    );
-    for (const b of stale) {
+    const now = clock.now();
+    const missed = await Booking.find({ status: 'BOOKED', pendingAction: null, endAt: { $lte: now } });
+    for (const b of missed) {
       b.status = 'EXPIRED';
-      await logEvent('system', 'BOOKING_EXPIRED', { bookingId: String(b._id), slot: b.slot, paid: b.paid });
+      await b.save();
+      await logEvent('system', 'BOOKING_EXPIRED', { bookingId: String(b._id), slot: b.slot });
       await pushBooking(b);
     }
-    await refreshSlots('system');
-    return stale.length;
+    await refreshSlots('system', { broadcast: missed.length > 0 });
+    return missed.length;
   });
 }
 
@@ -459,6 +575,27 @@ export async function adminBuzzerOff() {
   const cmd = gateway.sendCommand('BUZZ:OFF');
   await logEvent('admin', 'ADMIN_BUZZER_OFF', { delivered: cmd.delivered });
   return cmd;
+}
+
+export function clockInfo() {
+  return { now: clock.now(), offsetMs: clock.getOffsetMs() };
+}
+
+// Demo clock: jump forward by `minutes`, or back to real time with reset.
+export async function adminClock({ advanceMin, reset } = {}) {
+  if (reset) clock.reset();
+  else {
+    const m = Number(advanceMin);
+    if (!Number.isFinite(m) || m <= 0 || m > 7 * 24 * 60) {
+      throw new AppError(400, 'BAD_CLOCK_STEP', 'advanceMin must be between 1 and 10080 minutes.');
+    }
+    clock.advance(m);
+  }
+  await logEvent('admin', 'DEMO_CLOCK', { offsetMin: Math.round(clock.getOffsetMs() / MIN), reset: Boolean(reset) });
+  emitClock(clockInfo());
+  await tick();
+  await broadcastSlots();
+  return clockInfo();
 }
 
 // Simulator helper: build the QR token of a booking so the admin can "scan" it without a camera.

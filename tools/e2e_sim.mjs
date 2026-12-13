@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // End-to-end simulator: walks the full demo story over HTTP with no hardware.
-//   book -> pay -> entry scan -> ENTRY_DONE -> park (right slot) -> wrong-slot case
-//   -> leave -> exit scan -> EXIT_DONE -> replayed QR rejected
+//   book + pay a window starting now -> too-early and cancel checks on a future booking
+//   -> entry scan -> ENTRY_DONE -> park (right slot) -> wrong-slot case
+//   -> demo clock past the end (overstay) -> exit scan -> EXIT_DONE with Rs 25 extra
+//   -> replayed QR rejected -> demo clock back to real time
 //
 // Usage (server must be running):
 //   node tools/e2e_sim.mjs                          # http://localhost:3000, admin key from server/.env
@@ -54,16 +56,31 @@ export async function runE2E({ baseUrl, adminKey, log = console.log, retryMs = 1
   check('a free slot exists', mySlot !== null, JSON.stringify(start));
   const otherSlot = mySlot === 1 ? 2 : 1;
 
-  const booking = await call('POST', '/bookings', {
-    name: 'Rahul Sharma', mobile: '9876543210', email: 'rahul@example.com', vehicleNo: 'MH12AB1234', slot: mySlot, hours: 1,
-  });
-  check(`book slot ${mySlot} for 1 hour`, booking.status === 201 && booking.body.status === 'RESERVED', `amount Rs ${booking.body.amount}`);
-  const id = booking.body.id;
-  check('slot shows RESERVED', (await slotsNow())[mySlot] === 'RESERVED');
+  // Time windows come from the server clock, on 15-minute steps.
+  const cfg = (await call('GET', '/config')).body;
+  const stepMs = cfg.stepMin * 60000;
+  const stepNow = Math.floor(new Date(cfg.now).getTime() / stepMs) * stepMs;
+  const iso = (ms) => new Date(ms).toISOString();
+  const person = { name: 'Rahul Sharma', mobile: '9876543210', email: 'rahul@example.com', vehicleNo: 'MH12AB1234', payMethod: 'UPI' };
 
-  const paid = await call('POST', `/bookings/${id}/pay`);
-  check('mock payment returns a QR pass', paid.body.paid === true && Boolean(paid.body.qrDataUrl));
-  const token = paid.body.qrToken;
+  const booking = await call('POST', '/bookings', { ...person, slot: mySlot, startAt: iso(stepNow), endAt: iso(stepNow + 30 * 60000) });
+  check(`book + pay slot ${mySlot}, starting now for 30 min`, booking.status === 201 && booking.body.status === 'BOOKED' && Boolean(booking.body.qrDataUrl),
+    `amount Rs ${booking.body.amount}`);
+  const id = booking.body.id;
+  const token = booking.body.qrToken;
+  check('slot shows RESERVED (window active)', (await slotsNow())[mySlot] === 'RESERVED');
+
+  const clash = await call('POST', '/bookings', { ...person, slot: mySlot, startAt: iso(stepNow + stepMs), endAt: iso(stepNow + 3 * stepMs) });
+  check('an overlapping window on the same slot is refused', clash.status === 409 && clash.body.error === 'SLOT_TAKEN');
+
+  const later = await call('POST', '/bookings', {
+    ...person, vehicleNo: 'MH12CD5678', slot: otherSlot, startAt: iso(stepNow + 4 * stepMs), endAt: iso(stepNow + 6 * stepMs),
+  });
+  check(`book slot ${otherSlot} for later (in about 1 hour)`, later.status === 201);
+  const early = await scan(later.body.qrToken);
+  check('scan before start - 5 min is denied (TOO_EARLY)', early.body.result === 'DENIED' && early.body.reason === 'TOO_EARLY');
+  const cancelled = await call('POST', `/bookings/${later.body.id}/cancel`);
+  check('cancel before start refunds', cancelled.body.status === 'CANCELLED' && cancelled.body.refundAmount === later.body.amount);
 
   const lookup = await call('GET', `/bookings/lookup?mobile=9876543210&id=${id}`);
   check('lookup by mobile + booking ID', lookup.status === 200 && lookup.body.id === id);
@@ -91,14 +108,26 @@ export async function runE2E({ baseUrl, adminKey, log = console.log, retryMs = 1
   check('buzzer is off', (await call('GET', '/admin/status', null, true)).body.gateway.buzzer === false);
 
   await sim('slot', { slot: mySlot, occupied: false });
-  const exit = await scan(token);
-  check('exit scan opens the gate (GOODBYE)', exit.body.result === 'EXIT');
-  const exitDone = await sim('gate-done', { event: 'EXIT_DONE' });
-  check('EXIT_DONE -> booking COMPLETED', exitDone.body.status === 'COMPLETED');
-  check(`slot ${mySlot} AVAILABLE again`, (await slotsNow())[mySlot] === 'AVAILABLE');
 
-  const replay = await scan(token);
-  check('replayed QR is rejected', replay.body.result === 'DENIED' && replay.body.reason === 'ALREADY_USED');
+  // Demo clock: jump to 10 minutes after the end -> one started 15-minute overstay block.
+  const nowMs = new Date((await call('GET', '/config')).body.now).getTime();
+  const jumpMin = Math.ceil((new Date(booking.body.endAt).getTime() + 10 * 60000 - nowMs) / 60000);
+  const clockRes = await call('POST', '/admin/clock', { advanceMin: jumpMin }, true);
+  check(`demo clock +${jumpMin} min (10 min after the end)`, clockRes.status === 200);
+  try {
+    const exit = await scan(token);
+    check('exit scan opens the gate (GOODBYE)', exit.body.result === 'EXIT');
+    const exitDone = await sim('gate-done', { event: 'EXIT_DONE' });
+    check('EXIT_DONE -> booking COMPLETED', exitDone.body.status === 'COMPLETED');
+    const done = (await call('GET', `/bookings/${id}`)).body;
+    check('overstay charged Rs 25 (one started 15-minute block)', done.extraAmount === 25, `total Rs ${done.totalPaid}`);
+    check(`slot ${mySlot} AVAILABLE again`, (await slotsNow())[mySlot] === 'AVAILABLE');
+
+    const replay = await scan(token);
+    check('replayed QR is rejected', replay.body.result === 'DENIED' && replay.body.reason === 'ALREADY_USED');
+  } finally {
+    await call('POST', '/admin/clock', { reset: true }, true);
+  }
 
   log(`\nAll ${steps.length} steps passed.`);
   return steps;

@@ -40,6 +40,7 @@ export function setupSockets(io) {
     });
 
     // Initial state for the new browser.
+    socket.emit('clock', parking.clockInfo());
     socket.emit('gateway:status', gateway.getStatus());
     parking.getSlots().then((slots) => socket.emit('slots:update', slots)).catch(() => {});
   });

@@ -1,7 +1,7 @@
 // REST API tests through Express (supertest).
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
-import { useTestDb, bookingInput } from './helpers.js';
+import { useTestDb, bookingInput, win } from './helpers.js';
 import { config } from '../src/config.js';
 import { createApp } from '../src/app.js';
 
@@ -16,9 +16,10 @@ describe('public API', () => {
     expect(res.body).toMatchObject({ ok: true, db: 'connected', dbName: 'parking_test' });
   });
 
-  it('GET /api/config exposes the rate', async () => {
+  it('GET /api/config exposes the booking rules and the server clock', async () => {
     const res = await request(app).get('/api/config');
-    expect(res.body.ratePerHour).toBe(config.ratePerHour);
+    expect(res.body).toMatchObject({ ratePerHour: config.ratePerHour, stepMin: 15, bufferMin: 5 });
+    expect(new Date(res.body.now).getTime()).toBeGreaterThan(0);
   });
 
   it('GET /api/slots lists both slots', async () => {
@@ -39,26 +40,38 @@ describe('public API', () => {
     expect(res.body.error).toBe('BAD_JSON');
   });
 
-  it('booking conflict on a taken slot returns 409', async () => {
-    expect((await request(app).post('/api/bookings').send(bookingInput({ slot: 2 }))).status).toBe(201);
-    const res = await request(app).post('/api/bookings').send(bookingInput({ slot: 2 }));
+  it('an overlapping window returns 409 with the clashing window', async () => {
+    expect((await request(app).post('/api/bookings').send(bookingInput({ slot: 2, ...win(4, 60) }))).status).toBe(201);
+    const res = await request(app).post('/api/bookings').send(bookingInput({ slot: 2, ...win(5, 60) }));
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('SLOT_UNAVAILABLE');
+    expect(res.body.error).toBe('SLOT_TAKEN');
+    expect(res.body.details).toMatchObject({ slot: 2 });
   });
 
-  it('pay flow returns the QR, and GET shows the booking', async () => {
+  it('booking is paid on creation, returns the QR, and GET shows it', async () => {
     const created = await request(app).post('/api/bookings').send(bookingInput());
     expect(created.status).toBe(201);
-    expect(created.body.qrDataUrl).toBeNull();
-
-    const paid = await request(app).post(`/api/bookings/${created.body.id}/pay`);
-    expect(paid.status).toBe(200);
-    expect(paid.body.paid).toBe(true);
-    expect(paid.body.qrDataUrl).toMatch(/^data:image\/png/);
+    expect(created.body).toMatchObject({ status: 'BOOKED', amount: 100 });
+    expect(created.body.qrDataUrl).toMatch(/^data:image\/png/);
 
     const got = await request(app).get(`/api/bookings/${created.body.id}`);
-    expect(got.body.status).toBe('RESERVED');
-    expect(got.body.qrToken).toBe(paid.body.qrToken);
+    expect(got.body.qrToken).toBe(created.body.qrToken);
+  });
+
+  it('cancel refunds a future booking', async () => {
+    const created = await request(app).post('/api/bookings').send(bookingInput(win(4, 60)));
+    const res = await request(app).post(`/api/bookings/${created.body.id}/cancel`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'CANCELLED', refundAmount: 100, qrToken: null });
+  });
+
+  it('GET /api/schedule lists booked windows without names', async () => {
+    await request(app).post('/api/bookings').send(bookingInput(win(4, 60)));
+    const res = await request(app).get('/api/schedule');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].name).toBeUndefined();
+    expect((await request(app).get('/api/schedule').query({ from: 'x' })).status).toBe(400);
   });
 
   it('lookup needs the matching mobile number', async () => {
@@ -73,7 +86,7 @@ describe('public API', () => {
   it('unknown or malformed booking ids return 404', async () => {
     expect((await request(app).get('/api/bookings/not-an-id')).status).toBe(404);
     expect((await request(app).get('/api/bookings/6b1e65ccbb18341cee7640c9')).status).toBe(404);
-    expect((await request(app).post('/api/bookings/not-an-id/pay')).status).toBe(404);
+    expect((await request(app).post('/api/bookings/not-an-id/cancel')).status).toBe(404);
   });
 
   it('unknown API routes return JSON 404', async () => {
@@ -102,7 +115,6 @@ describe('admin API', () => {
 
   it('simulator walks a booking through entry', async () => {
     const created = await request(app).post('/api/bookings').send(bookingInput());
-    await request(app).post(`/api/bookings/${created.body.id}/pay`);
     const scan = await admin(request(app).post('/api/admin/sim/scan').send({ bookingId: created.body.id }));
     expect(scan.body.result).toBe('ENTRY');
     const done = await admin(request(app).post('/api/admin/sim/gate-done').send({ event: 'ENTRY_DONE' }));
@@ -115,6 +127,14 @@ describe('admin API', () => {
     expect((await admin(request(app).post('/api/admin/sim/gate-done').send({ event: 'NOPE' }))).status).toBe(400);
     expect((await admin(request(app).post('/api/admin/sim/slot').send({ slot: 1 }))).status).toBe(400);
     expect((await admin(request(app).post('/api/admin/sim/scan').send({}))).status).toBe(400);
+  });
+
+  it('demo clock jumps forward and resets', async () => {
+    const res = await admin(request(app).post('/api/admin/clock').send({ advanceMin: 15 }));
+    expect(res.status).toBe(200);
+    expect((await admin(request(app).get('/api/admin/status'))).body.clock.offsetMs).toBe(res.body.offsetMs);
+    expect((await admin(request(app).post('/api/admin/clock').send({ reset: true }))).body.offsetMs).toBe(0);
+    expect((await admin(request(app).post('/api/admin/clock').send({ advanceMin: 0 }))).status).toBe(400);
   });
 
   it('simulator is disabled in production', async () => {

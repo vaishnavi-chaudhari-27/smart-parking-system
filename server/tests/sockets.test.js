@@ -82,7 +82,7 @@ describe('gateway namespace', () => {
     await connected(kiosk);
     kiosk.emit('kiosk:join');
 
-    const b = await parking.payBooking((await parking.createBooking(bookingInput({ name: 'Priya Patil', slot: 2 }))).id);
+    const b = await parking.createBooking(bookingInput({ name: 'Priya Patil', slot: 2 }));
     const driver = open();
     await connected(driver);
     driver.emit('booking:join', { bookingId: b.id });
@@ -108,7 +108,7 @@ describe('gateway namespace', () => {
     const kiosk = open();
     await connected(kiosk);
     kiosk.emit('kiosk:join');
-    const b = await parking.payBooking((await parking.createBooking(bookingInput({ slot: 1 }))).id);
+    const b = await parking.createBooking(bookingInput({ slot: 1 }));
     const driver = open();
     await connected(driver);
     driver.emit('booking:join', { bookingId: b.id });

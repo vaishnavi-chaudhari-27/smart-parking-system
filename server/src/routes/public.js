@@ -26,14 +26,24 @@ publicRouter.get('/health', (req, res) => {
   });
 });
 
-// Settings the UI needs to show prices and timers.
+// Booking rules the UI needs, plus the server clock (the demo clock may be ahead of real time).
 publicRouter.get('/config', (req, res) => {
   res.json({
     ratePerHour: config.ratePerHour,
-    minutesPerBilledHour: config.minutesPerBilledHour,
-    reservationHoldMin: config.reservationHoldMin,
-    maxHours: config.maxHours,
+    stepMin: config.stepMin,
+    minBookingMin: config.minBookingMin,
+    maxBookingHours: config.maxBookingHours,
+    maxDaysAhead: config.maxDaysAhead,
+    bufferMin: config.bufferMin,
+    overstayBlockMin: config.overstayBlockMin,
+    timeZone: config.timeZone,
+    ...parking.clockInfo(),
   });
+});
+
+// Booked windows (no personal data) for the booking page timeline: ?from=ISO&to=ISO
+publicRouter.get('/schedule', async (req, res) => {
+  res.json(await parking.getSchedule(req.query.from, req.query.to));
 });
 
 publicRouter.get('/slots', async (req, res) => {
@@ -44,8 +54,8 @@ publicRouter.post('/bookings', writeLimiter, async (req, res) => {
   res.status(201).json(await parking.createBooking(req.body));
 });
 
-publicRouter.post('/bookings/:id/pay', writeLimiter, async (req, res) => {
-  res.json(await parking.payBooking(req.params.id));
+publicRouter.post('/bookings/:id/cancel', writeLimiter, async (req, res) => {
+  res.json(await parking.cancelBooking(req.params.id));
 });
 
 // Must come before /bookings/:id

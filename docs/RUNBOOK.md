@@ -70,17 +70,32 @@ If the phone cannot connect, Windows Firewall is blocking Node: when Windows ask
 
 ### Using the web app (Phase 4)
 
-**Driver (phone):** `/` shows live slots, then "Book this slot" opens the form (name, mobile, email, vehicle, hours) with a live price. After **Pay** (simulated UPI/Card/Wallet), the QR pass appears with *Save QR* and *Copy ID*. The booking page updates live (gate opening, inside, wrong-slot alert, completed with bill). Bookings are remembered on the device; `/find` looks one up by booking ID or mobile.
+**Driver (phone):** `/` shows live slots (status now + next booking). "Book this slot" opens the form:
+1. Pick a day and a time window (From / To, 15-minute steps).
+2. Pick a slot. Each slot shows a day timeline; one that clashes with your time is marked *Taken*.
+3. Enter your details.
+4. **Pay** (simulated UPI/Card/Wallet). Paying creates the booking.
+
+The pass page has the QR (*Save QR*, *Copy ID*) and a countdown for each phase: entry opens, entry open, time left, 5-min grace, overstay charge. It also has a **Cancel** button (full refund) until the start time, and updates live. Bookings are remembered on the device; `/find` looks one up by booking ID or mobile. All the rules are in [booking_rules.md](booking_rules.md).
 
 **Kiosk (laptop/monitor at the gate):** open `/kiosk` and click **Start kiosk** once (browsers only allow sound after a click). Then press the fullscreen button (top right) or F11. It shows a big banner (Welcome / Goodbye / Denied / Wrong slot / Offline), voice + chimes, the two slot tiles, the gate arm and recent activity. Mute button is top right. `/kiosk?preview` skips the Start overlay (no sound) for a quick look.
 
 **Live camera on the kiosk:** while the bridge runs with a camera, the kiosk shows the gate camera on the left (mirrored like a selfie so drivers can aim; `/kiosk?mirror=0` turns that off). The frame is blue and scanning while idle, amber when a QR is in view, green with a check when the pass is accepted, red with a cross when it is refused. The bridge only sends frames while a kiosk tab is open (8 per second, 480 px wide, about 0.3-0.5 Mbit/s; change with `KIOSK_STREAM_FPS` / `KIOSK_STREAM_WIDTH` in `bridge\.env`, `0` = off). Anyone who opens `/kiosk` can see this camera, so on the VPS only share the kiosk URL with people who may see the gate.
 
-**Admin:** open `/admin` and log in with `ADMIN_KEY` from `server\.env` (kept for this browser tab only; *Lock* logs out). It shows bridge/ESP32/gate/buzzer status, revenue and counts, slot sensors, **Open/Close gate**, **Silence buzzer**, a bookings table (search, Active/Past/All) and the live event log.
+**Admin:** open `/admin` and log in with `ADMIN_KEY` from `server\.env` (kept for this browser tab only; *Lock* logs out). It shows bridge/ESP32/gate/buzzer status, revenue and counts, slot sensors, **Open/Close gate**, **Silence buzzer**, a bookings table (time window, amount + overstay/refund; search, Active/Past/All) and the live event log.
 
-**Simulator panel (admin page, no hardware needed):** pick a paid booking and press *Scan QR*, then *Car entered* / *Car exited* / *No car (timeout)* for the gate sensor, and *Car in slot N* / *Slot N empty* for each slot sensor. This is the easiest way to demo the whole story with just the laptop. (Disabled in production unless `ENABLE_SIMULATOR=true`.)
+**Demo clock (admin page):** *+5 min / +15 min / +1 hour* move the server's clock forward, so you can show expiry and overstay charges without waiting; *Reset to real time* undoes it. Every page follows the server clock. Always press Reset after a demo (restarting the server also resets it).
 
-Demo story in 6 clicks: book + pay on phone -> admin *Scan QR* (kiosk says Welcome, gate opens) -> *Car entered* -> *Car in slot N* (first the wrong slot to show the alarm, then empty it and use the right one) -> after 15 s *Scan QR* again (Goodbye + bill) -> *Car exited* -> *Slot N empty*.
+**Simulator panel (admin page, no hardware needed):** pick an active booking and press *Scan QR*, then *Car entered* / *Car exited* / *No car (timeout)* for the gate sensor, and *Car in slot N* / *Slot N empty* for each slot sensor. This is the easiest way to demo the whole story with just the laptop. (Disabled in production unless `ENABLE_SIMULATOR=true`.)
+
+Demo story:
+1. On the phone, book **now** for 30 min and pay.
+2. Admin *Scan QR*: the kiosk says Welcome and the gate opens.
+3. *Car entered*.
+4. *Car in slot N*. To show the alarm, first use the wrong slot, then empty it and use the right one.
+5. Optional: *+15 min* twice and *+5 min*, so the pass shows the overstay.
+6. Admin *Scan QR* again (at least 15 s after entry): Goodbye, plus the ₹25 overstay if you jumped the clock.
+7. *Car exited*, then *Slot N empty*.
 
 ### Production-style run (one server, port 3000)
 
@@ -110,17 +125,31 @@ Invoke-RestMethod -Method Post -Uri "$API/gate-done" -Headers $H -Body '{"event"
 Invoke-RestMethod -Method Post -Uri "$API/slot"      -Headers $H -Body '{"slot":1,"occupied":true}'
 ```
 
-Timing rules to remember in demos: the same QR is ignored for 4 s after a scan (`SCAN_DEBOUNCE_SEC`), and an exit scan within 15 s of entry is ignored (`MIN_STAY_SEC`).
+Timing rules to remember in demos:
+- Entry works from 5 min before the start until the end.
+- The same QR is ignored for 4 s after a scan (`SCAN_DEBOUNCE_SEC`).
+- An exit scan within 15 s of entry is ignored (`MIN_STAY_SEC`). These two use real time, not the demo clock.
+
+Jump the demo clock with curl (simulator must be on):
+
+```powershell
+Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/api/admin/clock' -Headers $H -Body '{"advanceMin":15}'
+Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/api/admin/clock' -Headers $H -Body '{"reset":true}'
+```
 
 ## 3. Tests
 
 ```powershell
-cd server; npm test             # 61 tests: unit + state machine + API + sockets + e2e story (about 45 s)
+cd server; npm test             # 78 tests: unit + booking rules + API + sockets + e2e story (about 45 s)
 ```
 
 Tests always use the `parking_test` database and wipe it, so they never touch `parking_dev` or demo data.
 
-End-to-end story against a **running** server (needs a free slot; takes ~25 s because of the real debounce and minimum-stay timings):
+End-to-end story against a **running** server (needs both slots free for the next hour; takes ~25 s because of the real debounce and minimum-stay timings). It:
+- books now (30 min) and shows an overlapping booking refused;
+- books later, shows "too early" and cancels it with a refund;
+- enters, shows the wrong-slot alarm, jumps the demo clock to 10 min after the end, and exits with a ₹25 overstay;
+- resets the clock at the end.
 
 ```powershell
 node tools\e2e_sim.mjs                                   # local server on port 3000
@@ -154,7 +183,7 @@ camera: webcam 0, QR decoder: OpenCV
 ### No hardware: mock mode (full story on the laptop)
 
 ```powershell
-bridge\venv\Scripts\python.exe bridge\tools\make_test_qr.py --slot 2      # books + pays slot 2, saves bridge\mock_qr\<id>.png
+bridge\venv\Scripts\python.exe bridge\tools\make_test_qr.py --slot 2      # books + pays slot 2 from now for 60 min (--minutes 30..720), saves bridge\mock_qr\<id>.png
 bridge\venv\Scripts\python.exe bridge\bridge.py --mock-serial --mock-camera bridge\mock_qr
 ```
 

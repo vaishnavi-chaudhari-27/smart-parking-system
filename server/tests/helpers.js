@@ -8,6 +8,9 @@ import { Booking } from '../src/models/Booking.js';
 import { EventLog } from '../src/models/EventLog.js';
 import { ensureSlots, resetScanMemory } from '../src/services/parking.js';
 import { resetGatewayState } from '../src/services/gateway.js';
+import * as clock from '../src/services/clock.js';
+
+export const STEP_MS = 15 * 60 * 1000;
 
 const defaults = { ...config };
 
@@ -29,7 +32,29 @@ export function useTestDb() {
     await ensureSlots();
     resetScanMemory();
     resetGatewayState();
+    // Pin "now" to 1 minute after a 15-minute step, so a test never straddles a step
+    // boundary and the times below are predictable.
+    clock.reset();
+    const target = Math.floor(Date.now() / STEP_MS) * STEP_MS + 60 * 1000;
+    clock.advance((target - Date.now()) / 60000);
   });
+}
+
+// Start of the current 15-minute step (server clock).
+export function stepNow() {
+  return Math.floor(clock.nowMs() / STEP_MS) * STEP_MS;
+}
+
+// A booking window starting `stepsFromNow` steps from the current step, lasting `minutes`.
+// win(0, 60) starts in the current step, so the car may enter right away.
+export function win(stepsFromNow = 0, minutes = 60) {
+  const start = stepNow() + stepsFromNow * STEP_MS;
+  return { startAt: new Date(start).toISOString(), endAt: new Date(start + minutes * 60 * 1000).toISOString() };
+}
+
+// Move the server clock by some minutes (positive = forward).
+export function travel(minutes) {
+  clock.advance(minutes);
 }
 
 let counter = 0;
@@ -41,7 +66,8 @@ export function bookingInput(overrides = {}) {
     email: 'rahul@example.com',
     vehicleNo: `MH12AB${String(1000 + counter).slice(-4)}`,
     slot: 1,
-    hours: 2,
+    payMethod: 'UPI',
+    ...win(0, 60),
     ...overrides,
   };
 }

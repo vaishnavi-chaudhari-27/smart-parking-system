@@ -52,6 +52,21 @@
 
 - Phase 5 approved by the user (real QR read by the laptop camera via camera_check).
 - Kiosk live camera (user request): the bridge sends a small JPEG preview (8 fps, 480 px) with the QR outline over `/gateway` (`gw:frame`, acked, only while a kiosk is open: server sends `gw:stream`); the server relays it to the kiosk room (volatile). Kiosk shows it left of the banner with scanning / QR detected / accepted / refused animations. Tests: server 61/61, bridge 17/17; verified with screenshots (idle, accepted, refused).
+- **Booking rework (13 Dec 2026, user request): time-window bookings.** Rules in `docs/booking_rules.md`:
+  - a booking is a paid window [start, end] on 15-minute steps, priced at ₹100/h;
+  - one 5-min buffer: entry from start−5 until end, free exit until end+5, each booking blocks [start−5, end+5];
+  - overstay is ₹25 per started 15 min from the end;
+  - cancel before start → refund; never entered → EXPIRED;
+  - slot status = sensor + clock.
+
+  What changed:
+  - Server: new demo clock (`clock.js`, admin +5/+15/+60 min and reset), `/api/schedule`, cancel endpoint, and `tick()` for expiry and slot status. The old "1 billed hour = 1 minute" mode and the unpaid hold were removed.
+  - Client: new booking form (day chips, From/To, per-slot day timeline with the same overlap rule, payment in the same form). The pass page has phase countdowns, a live overstay estimate, cancel and the bill. Home and Kiosk slot cards show now/next windows. Admin has the window column, money columns and demo clock buttons. All pages follow the server clock.
+  - `bridge/tools/make_test_qr.py` books a window starting now.
+
+  Checks:
+  - Server tests 78/78, client builds.
+  - Browser screenshots of the full story (book, entry, grace, overstay ₹75 for 33 min, exit, cancel with refund): no page errors.
 
 ### Hardware
 - B0 hardware side PASS: power LED on, CP210x driver installed, ESP32 on **COM3**, factory boot log read (chip rev 3, 4 MB flash). Details in `docs/wiring_notes.md`.
@@ -61,10 +76,10 @@
 - Atlas: after the password reset, the server prints `connected to MongoDB database "parking_dev"` and `/api/health` returns `{"ok":true,"db":"connected","dbName":"parking_dev"}`.
 
 ### User must do next ([HUMAN])
-1. When convenient: move the shield JUMP cap to **5V + V** and send a photo.
+1. Wire B1 (rail-check divider) and confirm the pre-power checklist. (JUMP cap photo already confirmed correct.)
 
 ### Next ([AUTO])
-- [GATE] User checks Phase 5 (mock demo, optional real QR on the camera), then Phase 6 (hardware bench tests B1-B7).
+- [GATE] User checks the new booking flow (phone: book a window, admin demo clock), then continues Phase 6 B1 (wire the divider, pre-power checklist, reply "B1 wired, checklist OK").
 - Before deploying: run the test suite under Node 22 too.
 
 ### Notes / discrepancies

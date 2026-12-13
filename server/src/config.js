@@ -24,24 +24,31 @@ export const config = {
   gatewayToken: required('GATEWAY_TOKEN'),
   adminKey: required('ADMIN_KEY'),
 
-  // Billing
+  // Booking rules (see docs/booking_rules.md). A booking is a paid time window [start, end].
   ratePerHour: num('RATE_PER_HOUR', 100),
-  minutesPerBilledHour: num('MINUTES_PER_BILLED_HOUR', 60),
-  maxHours: num('MAX_HOURS', 24),
+  stepMin: num('BOOKING_STEP_MIN', 15),          // start/end times are on 15-minute steps
+  minBookingMin: num('MIN_BOOKING_MIN', 30),
+  maxBookingHours: num('MAX_BOOKING_HOURS', 12),
+  maxDaysAhead: num('MAX_DAYS_AHEAD', 7),
+  // ONE buffer for everything: entry opens bufferMin before start, leaving is free until
+  // bufferMin after end, and each booking blocks its slot from start-buffer to end+buffer.
+  bufferMin: num('BUFFER_MIN', 5),
+  overstayBlockMin: num('OVERSTAY_BLOCK_MIN', 15), // overstay is charged per started block
+  // Time zone used for times written in kiosk/driver messages (e.g. "entry opens at 9:55 am").
+  timeZone: process.env.TIME_ZONE || 'Asia/Kolkata',
 
-  // Booking rules
-  reservationHoldMin: num('RESERVATION_HOLD_MIN', 30),
   strictExitCheck: process.env.STRICT_EXIT_CHECK === 'true',
   scanDebounceSec: num('SCAN_DEBOUNCE_SEC', 4),
   // An exit scan within this many seconds of entry is ignored, so a QR that is still
   // in front of the camera after entry cannot accidentally trigger an exit.
   minStaySec: num('MIN_STAY_SEC', 15),
-  expiryCheckSec: num('EXPIRY_CHECK_SEC', 30),
+  // How often the server re-checks the clock (expire missed bookings, slot RESERVED/AVAILABLE).
+  tickSec: num('TICK_SEC', 15),
 
   // Gateway liveness: bridge / ESP32 are "offline" if no heartbeat within this window.
   heartbeatTimeoutSec: num('HEARTBEAT_TIMEOUT_SEC', 6),
 
-  // Simulator endpoints: on outside production, or when explicitly enabled.
+  // Simulator endpoints and the demo clock: on outside production, or when explicitly enabled.
   simulatorEnabled: nodeEnv !== 'production' || process.env.ENABLE_SIMULATOR === 'true',
 
   // CORS: comma-separated allowed origins. Empty = allow all (development only).

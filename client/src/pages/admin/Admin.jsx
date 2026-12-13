@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/Icon.jsx';
-import { Badge, SlotBadge, BookingBadge, Spinner, useToast } from '../../components/ui.jsx';
+import { Badge, SlotBadge, BookingBadge, SlotWhen, Spinner, useToast } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { socket } from '../../lib/socket.js';
-import { useGatewayStatus, useSocketConnected, useOnConnect } from '../../lib/hooks.js';
-import { formatINR, formatClock, formatDateTime, shortId, SLOT_META } from '../../lib/format.js';
+import { useGatewayStatus, useSocketConnected, useOnConnect, useNow } from '../../lib/hooks.js';
+import { formatINR, formatClock, formatDateTime, formatTime, formatWindow, minutesLabel, shortId, SLOT_META } from '../../lib/format.js';
 
 const KEY_STORAGE = 'smartpark.adminKey';
 
@@ -56,7 +56,7 @@ function Login({ onLogin }) {
 }
 
 const SOURCE_TONE = { esp32: 'blue', gateway: 'blue', api: 'green', admin: 'amber', sim: 'magenta', system: 'gray' };
-const TYPE_TONE = (type) => (/DENIED|ERROR|MISMATCH|UNEXPECTED|WRONG_SLOT$/.test(type) ? 'var(--red)' : /ENTRY|EXIT|PAYMENT|CREATED|CLEARED/.test(type) ? 'var(--green-700)' : 'var(--text)');
+const TYPE_TONE = (type) => (/DENIED|ERROR|MISMATCH|UNEXPECTED|WRONG_SLOT$/.test(type) ? 'var(--red)' : /ENTRY|EXIT|PAYMENT|CREATED|CLEARED|CANCELLED/.test(type) ? 'var(--green-700)' : 'var(--text)');
 
 function payloadText(p) {
   if (!p || typeof p !== 'object') return '';
@@ -79,6 +79,8 @@ function Dashboard({ adminKey, onLogout }) {
   const [simBooking, setSimBooking] = useState('');
   const [busy, setBusy] = useState('');
   const refreshTimer = useRef(null);
+  const now = useNow(1000);
+  const ACTIVE = (b) => b.status === 'BOOKED' || b.status === 'INSIDE';
 
   const call = useCallback((path, opts = {}) => api(path, { ...opts, adminKey }), [adminKey]);
 
@@ -114,14 +116,16 @@ function Dashboard({ adminKey, onLogout }) {
     const onSlots = () => scheduleRefresh();
     socket.on('admin:log', onLog);
     socket.on('slots:update', onSlots);
+    socket.on('clock', onSlots);
     return () => {
       socket.off('admin:log', onLog);
       socket.off('slots:update', onSlots);
+      socket.off('clock', onSlots);
     };
   }, [scheduleRefresh]);
 
   const gw = { ...(status?.gateway || {}), ...liveGw };
-  const simCandidates = bookings.filter((b) => (b.status === 'RESERVED' && b.paid) || b.status === 'INSIDE');
+  const simCandidates = bookings.filter(ACTIVE);
   useEffect(() => {
     if (!simCandidates.find((b) => b.id === simBooking)) setSimBooking(simCandidates[0]?.id || '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,15 +147,17 @@ function Dashboard({ adminKey, onLogout }) {
   const delivered = (r) => (r.delivered ? 'sent to the gate' : 'no bridge connected (logged only)');
   const scanResult = (r) => `Scan → ${r.result}${r.reason ? ` (${r.reason})` : ''}${r.slot ? `, slot ${r.slot}` : ''}`;
 
+  const offsetMin = Math.round((status?.clock?.offsetMs || 0) / 60000);
+
   const stats = useMemo(() => ({
-    active: bookings.filter((b) => b.status === 'RESERVED' || b.status === 'INSIDE').length,
+    active: bookings.filter(ACTIVE).length,
     inside: bookings.filter((b) => b.status === 'INSIDE').length,
     total: bookings.length,
   }), [bookings]);
 
   const shown = bookings.filter((b) => {
-    if (filter === 'active' && !(b.status === 'RESERVED' || b.status === 'INSIDE')) return false;
-    if (filter === 'done' && (b.status === 'RESERVED' || b.status === 'INSIDE')) return false;
+    if (filter === 'active' && !ACTIVE(b)) return false;
+    if (filter === 'done' && ACTIVE(b)) return false;
     const q = query.trim().toLowerCase();
     return !q || [b.name, b.vehicleNo, b.mobile, b.id].some((v) => String(v).toLowerCase().includes(q));
   });
@@ -181,7 +187,7 @@ function Dashboard({ adminKey, onLogout }) {
 
       <main className="admin-main">
         <section className="stat-grid">
-          <div className="card stat tone-green"><span className="ic"><Icon name="rupee" /></span><div><div className="v">{formatINR(status?.revenue)}</div><div className="l">Revenue (paid)</div></div></div>
+          <div className="card stat tone-green"><span className="ic"><Icon name="rupee" /></span><div><div className="v">{formatINR(status?.revenue)}</div><div className="l">Revenue (net of refunds)</div></div></div>
           <div className="card stat tone-amber"><span className="ic"><Icon name="ticket" /></span><div><div className="v">{stats.active}</div><div className="l">Active bookings</div></div></div>
           <div className="card stat tone-blue"><span className="ic"><Icon name="car" /></span><div><div className="v">{stats.inside}</div><div className="l">Cars inside</div></div></div>
           <div className="card stat tone-gray"><span className="ic"><Icon name="user" /></span><div><div className="v">{stats.total}</div><div className="l">Bookings (latest 100)</div></div></div>
@@ -199,6 +205,7 @@ function Dashboard({ adminKey, onLogout }) {
                   <div key={s.number} className={`admin-slot tone-${SLOT_META[s.status]?.tone || 'gray'}`}>
                     <div className="top"><span className="n">Slot {s.number}</span><SlotBadge status={s.status} /></div>
                     <div className="meta">Sensor: {s.sensorOccupied ? 'car detected' : 'empty'}{s.lastDistanceCm != null ? ` · ${s.lastDistanceCm} cm` : ''}</div>
+                    <SlotWhen slot={s} now={now} />
                     <div className="meta">Updated {formatClock(s.updatedAt)}</div>
                   </div>
                 ))}
@@ -212,12 +219,26 @@ function Dashboard({ adminKey, onLogout }) {
               {status?.simulatorEnabled ? (
                 <>
                   <div className="sim-group">
+                    <h4>Demo clock</h4>
+                    <div className="sim-row">
+                      <span className={`badge tone-${offsetMin ? 'amber' : 'green'}`}>
+                        Server time {formatClock(now)}{offsetMin ? ` · ${minutesLabel(offsetMin)} ahead` : ' · real time'}
+                      </span>
+                    </div>
+                    <div className="sim-row">
+                      {B('+5 min', '/admin/clock', { advanceMin: 5 }, () => 'Clock moved +5 min')}
+                      {B('+15 min', '/admin/clock', { advanceMin: 15 }, () => 'Clock moved +15 min')}
+                      {B('+1 hour', '/admin/clock', { advanceMin: 60 }, () => 'Clock moved +1 hour')}
+                      {B('Reset to real time', '/admin/clock', { reset: true }, () => 'Clock back to real time')}
+                    </div>
+                  </div>
+                  <div className="sim-group">
                     <h4>Simulator · QR scan</h4>
                     <div className="sim-row">
                       <select className="select" value={simBooking} onChange={(e) => setSimBooking(e.target.value)} aria-label="Booking to scan">
-                        {simCandidates.length === 0 && <option value="">No paid booking to scan</option>}
+                        {simCandidates.length === 0 && <option value="">No active booking to scan</option>}
                         {simCandidates.map((b) => (
-                          <option key={b.id} value={b.id}>#{shortId(b.id)} · {b.name} · {b.vehicleNo} · slot {b.slot} · {b.status === 'INSIDE' ? 'inside (exit)' : 'reserved (entry)'}</option>
+                          <option key={b.id} value={b.id}>#{shortId(b.id)} · {b.name} · slot {b.slot} · {formatTime(b.startAt)}–{formatTime(b.endAt)} · {b.status === 'INSIDE' ? 'inside (exit)' : 'booked (entry)'}</option>
                         ))}
                       </select>
                       <button className="btn btn-sm btn-primary" disabled={!simBooking || !!busy} onClick={() => act('Scan QR', '/admin/sim/scan', { bookingId: simBooking }, scanResult)}>
@@ -264,7 +285,7 @@ function Dashboard({ adminKey, onLogout }) {
               <div className="table-wrap">
                 <table className="table">
                   <thead>
-                    <tr><th>ID</th><th>Driver</th><th>Vehicle</th><th>Slot</th><th>Hours</th><th>Amount</th><th>Status</th><th>Created</th></tr>
+                    <tr><th>ID</th><th>Driver</th><th>Vehicle</th><th>Slot</th><th>Booked time</th><th>Amount</th><th>Status</th><th>Created</th></tr>
                   </thead>
                   <tbody>
                     {shown.length === 0 && (
@@ -276,8 +297,12 @@ function Dashboard({ adminKey, onLogout }) {
                         <td><b>{b.name}</b><div className="muted" style={{ fontSize: 12 }}>{b.mobile}</div></td>
                         <td className="mono">{b.vehicleNo}</td>
                         <td>{b.slot}</td>
-                        <td>{b.hours}</td>
-                        <td>{formatINR(b.amount)}{!b.paid && <div style={{ fontSize: 12, color: 'var(--amber-700)' }}>unpaid</div>}</td>
+                        <td>{formatWindow(b.startAt, b.endAt, now)}<div className="muted" style={{ fontSize: 12 }}>{minutesLabel(b.minutes)}</div></td>
+                        <td>
+                          {formatINR(b.amount)} <span className="muted" style={{ fontSize: 12 }}>{b.payMethod}</span>
+                          {b.extraAmount > 0 && <div style={{ fontSize: 12, color: 'var(--red-700)' }}>+{formatINR(b.extraAmount)} overstay ({b.overstayMin} min)</div>}
+                          {b.refundAmount > 0 && <div style={{ fontSize: 12, color: 'var(--green-700)' }}>−{formatINR(b.refundAmount)} refunded</div>}
+                        </td>
                         <td><BookingBadge status={b.status} />{b.pendingAction && <div style={{ fontSize: 12, marginTop: 2 }}><Badge tone="blue">gate {b.pendingAction.toLowerCase()}</Badge></div>}</td>
                         <td className="muted">{formatDateTime(b.createdAt)}</td>
                       </tr>

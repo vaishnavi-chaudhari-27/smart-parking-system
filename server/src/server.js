@@ -16,8 +16,8 @@ export function createServer() {
   const timers = [
     setInterval(() => gateway.checkLiveness(), 1000),
     setInterval(() => {
-      parking.expireReservations().catch((err) => console.error('[expiry] failed:', err.message));
-    }, config.expiryCheckSec * 1000),
+      parking.tick().catch((err) => console.error('[tick] failed:', err.message));
+    }, config.tickSec * 1000),
   ];
 
   async function close() {

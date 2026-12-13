@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 
-export const BOOKING_STATUS = ['RESERVED', 'INSIDE', 'COMPLETED', 'EXPIRED', 'CANCELLED'];
+// Life cycle:  BOOKED -> INSIDE -> COMPLETED
+//              BOOKED -> CANCELLED   (cancelled before the start, refunded)
+//              BOOKED -> EXPIRED     (never entered before the end, not refunded)
+export const BOOKING_STATUS = ['BOOKED', 'INSIDE', 'COMPLETED', 'EXPIRED', 'CANCELLED'];
 
 const bookingSchema = new mongoose.Schema(
   {
@@ -9,18 +12,31 @@ const bookingSchema = new mongoose.Schema(
     email: { type: String, required: true, trim: true, lowercase: true },
     vehicleNo: { type: String, required: true, uppercase: true },
     slot: { type: Number, required: true, min: 1, max: 2 },
-    hours: { type: Number, required: true, min: 1 },
+
+    // The booked time window. Payment happens when the booking is created.
+    startAt: { type: Date, required: true },
+    endAt: { type: Date, required: true },
+    minutes: { type: Number, required: true },
     amount: { type: Number, required: true },
-    paid: { type: Boolean, default: false },
-    paidAt: { type: Date, default: null },
-    status: { type: String, enum: BOOKING_STATUS, default: 'RESERVED', index: true },
+    payMethod: { type: String, enum: ['UPI', 'CARD', 'WALLET'], default: 'UPI' },
+    paidAt: { type: Date, required: true },
+
+    status: { type: String, enum: BOOKING_STATUS, default: 'BOOKED' },
     qrNonce: { type: String, required: true },
     pendingAction: { type: String, enum: [null, 'ENTRY', 'EXIT'], default: null },
     entryAt: { type: Date, default: null },
     exitAt: { type: Date, default: null },
-    validUntil: { type: Date, required: true },
+
+    // Settled at exit / cancel.
+    overstayMin: { type: Number, default: 0 },
+    extraAmount: { type: Number, default: 0 },
+    refundAmount: { type: Number, default: 0 },
+    cancelledAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
+
+// Overlap checks look up the active bookings of one slot.
+bookingSchema.index({ slot: 1, status: 1, startAt: 1 });
 
 export const Booking = mongoose.model('Booking', bookingSchema);

@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Icon } from './Icon.jsx';
-import { SLOT_META, BOOKING_META } from '../lib/format.js';
+import { SLOT_META, BOOKING_META, formatTime, dayLabel } from '../lib/format.js';
 import { useSocketConnected } from '../lib/hooks.js';
 
 export function Badge({ tone = 'gray', children, pulse = false }) {
@@ -32,10 +32,22 @@ export function Dot({ on, label }) {
   );
 }
 
-// Driver-facing slot card.
-export function SlotCard({ slot, onBook, selected = false, compact = false }) {
+// "In use until 11:30 am" / "Next booking: Today 2:00 pm – 3:00 pm" / "No bookings ahead".
+export function SlotWhen({ slot, now = Date.now() }) {
+  const range = (w) => `${formatTime(w.startAt)} – ${formatTime(w.endAt)}`;
+  return (
+    <div className="slot-when">
+      {slot.current && <div>Booked <b>{range(slot.current)}</b></div>}
+      {slot.next
+        ? <div>Next: <b>{dayLabel(slot.next.startAt, now)}, {range(slot.next)}</b></div>
+        : !slot.current && <div>No bookings ahead</div>}
+    </div>
+  );
+}
+
+// Driver-facing slot card. Status is "right now"; later times can always be booked.
+export function SlotCard({ slot, onBook, now, selected = false, compact = false }) {
   const meta = SLOT_META[slot.status] || SLOT_META.AVAILABLE;
-  const available = slot.status === 'AVAILABLE';
   return (
     <div className={`slot-card tone-${meta.tone}${selected ? ' selected' : ''}${compact ? ' compact' : ''}`}>
       <div className="slot-card-top">
@@ -46,9 +58,10 @@ export function SlotCard({ slot, onBook, selected = false, compact = false }) {
       </div>
       <div className="slot-number">{slot.number}</div>
       <SlotBadge status={slot.status} />
+      <SlotWhen slot={slot} now={now} />
       {onBook && (
-        <button className="btn btn-primary btn-block" disabled={!available} onClick={() => onBook(slot.number)}>
-          {available ? 'Book this slot' : 'Not available'}
+        <button className="btn btn-primary btn-block" onClick={() => onBook(slot.number)}>
+          Book this slot
         </button>
       )}
     </div>

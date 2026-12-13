@@ -3,12 +3,13 @@ import mongoose from 'mongoose';
 import { config } from './config.js';
 import { connectDb } from './db.js';
 import { createServer } from './server.js';
-import { ensureSlots } from './services/parking.js';
+import { ensureSlots, tick } from './services/parking.js';
 
 async function start() {
   await connectDb();
   console.log(`[db] connected to MongoDB database "${mongoose.connection.name}"`);
   await ensureSlots();
+  await tick(); // bring slot status and expired bookings up to date after a restart
 
   const { httpServer } = createServer();
   httpServer.listen(config.port, () => {

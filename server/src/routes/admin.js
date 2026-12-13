@@ -21,7 +21,8 @@ adminRouter.get('/events', async (req, res) => {
 });
 
 adminRouter.get('/status', async (req, res) => {
-  const slots = await Slot.find().sort({ number: 1 });
+  const [slots, windows] = await Promise.all([Slot.find().sort({ number: 1 }), parking.getSlots()]);
+  const windowOf = (n) => windows.find((w) => w.number === n) || {};
   res.json({
     gateway: gateway.getStatus(),
     // Admin view includes raw sensor data (public /api/slots does not).
@@ -31,9 +32,12 @@ adminRouter.get('/status', async (req, res) => {
       sensorOccupied: s.sensorOccupied,
       lastDistanceCm: s.lastDistanceCm,
       updatedAt: s.updatedAt,
+      current: windowOf(s.number).current ?? null,
+      next: windowOf(s.number).next ?? null,
     })),
     revenue: await parking.revenueTotal(),
     simulatorEnabled: config.simulatorEnabled,
+    clock: parking.clockInfo(),
   });
 });
 
@@ -61,6 +65,11 @@ adminRouter.post('/sim/scan', requireSimulator, async (req, res) => {
   const token = req.body?.token || (req.body?.bookingId ? await parking.tokenForBookingId(req.body.bookingId) : null);
   if (!token) throw new AppError(400, 'TOKEN_REQUIRED', 'Provide token or bookingId.');
   res.json(await parking.handleScan(token, { source: 'sim' }));
+});
+
+// Demo clock. Body: { advanceMin: 15 } to jump forward, or { reset: true } for real time.
+adminRouter.post('/clock', requireSimulator, async (req, res) => {
+  res.json(await parking.adminClock(req.body || {}));
 });
 
 // Body: { slot: 1|2, occupied: true|false, distCm? }

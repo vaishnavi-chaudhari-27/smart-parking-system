@@ -11,6 +11,8 @@ export const socket = io(import.meta.env.VITE_API_URL || undefined, {
 export const latest = {
   gatewayStatus: null,
   slots: null,
+  // Server time minus this device's time. Includes the admin's demo-clock offset.
+  skewMs: 0,
 };
 
 socket.on('gateway:status', (s) => {
@@ -18,4 +20,7 @@ socket.on('gateway:status', (s) => {
 });
 socket.on('slots:update', (s) => {
   latest.slots = s;
+});
+socket.on('clock', (c) => {
+  latest.skewMs = new Date(c.now).getTime() - Date.now();
 });

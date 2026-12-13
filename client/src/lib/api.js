@@ -7,6 +7,7 @@ export class ApiError extends Error {
     this.status = status;
     this.code = body?.error;
     this.fields = body?.fields || {};
+    this.details = body?.details || null;
   }
 }
 

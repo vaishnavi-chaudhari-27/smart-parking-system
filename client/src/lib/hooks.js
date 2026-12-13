@@ -56,20 +56,52 @@ export function useConfig() {
     if (configCache) return;
     api('/config').then((c) => {
       configCache = c;
+      latest.skewMs = new Date(c.now).getTime() - Date.now();
       setConfig(c);
     }).catch(() => {});
   }, []);
   return config;
 }
 
-// Re-renders every `ms` milliseconds (for clocks and countdowns).
+// The server's "now" in ms. Booking times follow the server clock, which the admin can jump
+// forward in demo mode, so countdowns use this instead of Date.now().
+export const serverNow = () => Date.now() + latest.skewMs;
+
+// Re-renders every `ms` milliseconds (and when the server clock jumps); returns serverNow().
 export function useNow(ms = 1000) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
+    const update = () => setNow(serverNow());
+    const t = setInterval(update, ms);
+    // The 'clock' handler in socket.js runs first (registered earlier), so skewMs is fresh here.
+    socket.on('clock', update);
+    return () => {
+      clearInterval(t);
+      socket.off('clock', update);
+    };
   }, [ms]);
   return now;
+}
+
+// Booked windows for the booking form: [{ slot, status, startAt, endAt, blockedFrom, blockedUntil }].
+// Refetched whenever slots change (a booking was made, cancelled, used or expired).
+export function useSchedule(fromMs, toMs) {
+  const [list, setList] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => api(`/schedule?from=${new Date(fromMs).toISOString()}&to=${new Date(toMs).toISOString()}`)
+      .then((l) => alive && setList(l))
+      .catch(() => {});
+    load();
+    socket.on('slots:update', load);
+    socket.on('clock', load);
+    return () => {
+      alive = false;
+      socket.off('slots:update', load);
+      socket.off('clock', load);
+    };
+  }, [fromMs, toMs]);
+  return list;
 }
 
 // Runs `onConnect` now (if connected) and after every reconnect, e.g. to re-join rooms.

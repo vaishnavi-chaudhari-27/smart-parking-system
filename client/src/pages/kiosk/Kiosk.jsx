@@ -11,7 +11,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon.jsx';
 import { socket } from '../../lib/socket.js';
 import { useSlots, useGatewayStatus, useSocketConnected, useNow, useOnConnect } from '../../lib/hooks.js';
-import { SLOT_META, formatClock } from '../../lib/format.js';
+import { SLOT_META, formatClock, formatTime, formatINR } from '../../lib/format.js';
 import { unlock, announce, setMuted } from './sound.js';
 
 const SHOW_MS = { WELCOME: 9000, GOODBYE: 7000, DENIED: 6000, TIMEOUT: 6000 };
@@ -97,7 +97,9 @@ function Banner({ view, eventKey, withCam }) {
         <>
           <div className="k-symbol"><Icon name="car" /></div>
           <div className="k-title">Thank you, {view.name}!</div>
-          <div className="k-sub">Drive safe. See you again soon.</div>
+          {view.extraAmount > 0
+            ? <div className="k-sub">Overstay charge {formatINR(view.extraAmount)} added to your bill. Drive safe.</div>
+            : <div className="k-sub">Drive safe. See you again soon.</div>}
           {view.vehicle && <div className="k-plate">{view.vehicle}</div>}
         </>
       );
@@ -176,6 +178,9 @@ function SlotTile({ slot }) {
       <span className="k-tile-label">Slot</span>
       <span className="k-tile-value">{slot.number}</span>
       <span className="k-state">{meta.label}</span>
+      <span className="k-when">
+        {slot.current ? `Until ${formatTime(slot.current.endAt)}` : slot.next ? `Next ${formatTime(slot.next.startAt)}` : '\u00a0'}
+      </span>
     </div>
   );
 }
@@ -251,7 +256,9 @@ export default function Kiosk() {
 
   const gateOnline = connected && gw.bridgeOnline && gw.espOnline;
   let view;
-  if (transient && transient.until > now) {
+  // Banner timing uses this device's clock (`now` is the server clock, which may be shifted in demo mode).
+  const showing = transient && transient.until > Date.now();
+  if (showing) {
     view = transient;
   } else if (wrongActive) {
     const s = wrongSlots[0].number;
@@ -268,8 +275,8 @@ export default function Kiosk() {
     view = { type: 'IDLE', key: 'IDLE' };
   }
 
-  const feedLive = Boolean(feed) && Math.max(now, Date.now()) - feed.at < FEED_STALE_MS;
-  const activeResult = transient && transient.until > now ? CAM_RESULT[transient.type] : null;
+  const feedLive = Boolean(feed) && Date.now() - feed.at < FEED_STALE_MS;
+  const activeResult = showing ? CAM_RESULT[transient.type] : null;
   let camState = 'idle';
   if (activeResult) camState = activeResult;
   else if (feed && feed.boxes.length && Date.now() - feed.at < BOX_FRESH_MS) camState = 'reading';
