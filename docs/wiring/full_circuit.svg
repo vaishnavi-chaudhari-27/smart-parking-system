@@ -1,7 +1,7 @@
 <svg xmlns='http://www.w3.org/2000/svg' width='1900' height='1640' viewBox='0 0 1900 1640' font-family='Segoe UI, Arial, sans-serif'>
 <rect x='0' y='0' width='1900' height='1640' rx='0' fill='#fff' stroke='none' />
-<text x='30' y='42' font-size='26' font-weight='700' fill='#111'>Smart Parking — FULL final circuit (ESP32 + shield, 2× HC-SR04, 2× IR, buzzer, SG90 servo)</text>
-<text x='30' y='68' font-size='15' fill='#b00020' font-weight='600'>Wire everything with USB UNPLUGGED. Pin map = context.md Section 4.2 (unchanged). Shield rows are S · V · G with S on the outer edge, G next to the ESP32.</text>
+<text x='30' y='42' font-size='26' font-weight='700' fill='#111'>Smart Parking — FULL final circuit, pin map v2 (ESP32 + shield, 2× HC-SR04, 2× IR, buzzer, SG90 servo)</text>
+<text x='30' y='68' font-size='15' fill='#b00020' font-weight='600'>Wire everything with USB UNPLUGGED. Pin map v2 = context.md Section 4.2 (26 Dec 2026). On BOTH headers S is on the outer edge and G next to the ESP32.</text>
 <rect x='30' y='85' width='900' height='690' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
 <text x='46' y='111' font-size='18' font-weight='700' fill='#1d2a44'>1 · Circuit diagram (schematic)</text>
 <rect x='390' y='130' width='170' height='565' rx='8' fill='#263238' stroke='#000' />
@@ -88,7 +88,7 @@
 <text x='694' y='190' font-size='13' font-weight='700' fill='#ef6c00' text-anchor='end'>+3.3V</text>
 <path d='M560,215 L735,215' fill='none' stroke='#1565c0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <circle cx='560' cy='215' r='4' fill='#ffd54f' />
-<text x='552' y='219' font-size='12' font-weight='700' fill='#fff' text-anchor='end'>GPIO25</text>
+<text x='552' y='219' font-size='12' font-weight='700' fill='#fff' text-anchor='end'>GPIO22</text>
 <text x='552' y='233' font-size='10.5' fill='#b0bec5' text-anchor='end'>BUZZER</text>
 <path d='M735,245 L712,245' fill='none' stroke='#222' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <path d='M712,245 L712,253 M702,253 L722,253 M706,258 L718,258 M710,263 L714,263' fill='none' stroke='#222' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' />
@@ -103,7 +103,7 @@
 <text x='743' y='399' font-size='12' fill='#333' >VCC</text>
 <path d='M560,335 L735,335' fill='none' stroke='#1565c0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <circle cx='560' cy='335' r='4' fill='#ffd54f' />
-<text x='552' y='339' font-size='12' font-weight='700' fill='#fff' text-anchor='end'>GPIO27</text>
+<text x='552' y='339' font-size='12' font-weight='700' fill='#fff' text-anchor='end'>GPIO19</text>
 <text x='552' y='353' font-size='10.5' fill='#b0bec5' text-anchor='end'>IR_OUTER</text>
 <path d='M735,365 L712,365' fill='none' stroke='#222' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <path d='M712,365 L712,373 M702,373 L722,373 M706,378 L718,378 M710,383 L714,383' fill='none' stroke='#222' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' />
@@ -121,7 +121,7 @@
 <text x='743' y='549' font-size='12' fill='#333' >VCC</text>
 <path d='M560,485 L735,485' fill='none' stroke='#1565c0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <circle cx='560' cy='485' r='4' fill='#ffd54f' />
-<text x='552' y='489' font-size='12' font-weight='700' fill='#fff' text-anchor='end'>GPIO26</text>
+<text x='552' y='489' font-size='12' font-weight='700' fill='#fff' text-anchor='end'>GPIO18</text>
 <text x='552' y='503' font-size='10.5' fill='#b0bec5' text-anchor='end'>IR_INNER</text>
 <path d='M735,515 L712,515' fill='none' stroke='#222' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <path d='M712,515 L712,523 M702,523 L722,523 M706,528 L718,528 M710,533 L714,533' fill='none' stroke='#222' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' />
@@ -139,17 +139,17 @@
 <text x='743' y='699' font-size='12' fill='#333' >brown (GND)</text>
 <path d='M560,635 L735,635' fill='none' stroke='#1565c0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <circle cx='560' cy='635' r='4' fill='#ffd54f' />
-<text x='552' y='639' font-size='12' font-weight='700' fill='#fff' text-anchor='end'>GPIO13</text>
+<text x='552' y='639' font-size='12' font-weight='700' fill='#fff' text-anchor='end'>GPIO23</text>
 <text x='552' y='653' font-size='10.5' fill='#b0bec5' text-anchor='end'>SERVO</text>
 <path d='M735,665 L700,665' fill='none' stroke='#d32f2f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <path d='M700,658 L700,672' fill='none' stroke='#d32f2f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' />
 <text x='694' y='670' font-size='13' font-weight='700' fill='#d32f2f' text-anchor='end'>+5V</text>
 <path d='M735,695 L712,695' fill='none' stroke='#222' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' />
 <path d='M712,695 L712,703 M702,703 L722,703 M706,708 L718,708 M710,713 L714,713' fill='none' stroke='#222' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' />
-<text x='575' y='167' font-size='11' fill='#1565c0'>D25 S</text>
-<text x='575' y='318' font-size='11' fill='#1565c0'>D27 S</text>
-<text x='575' y='468' font-size='11' fill='#1565c0'>D26 S</text>
-<text x='575' y='618' font-size='11' fill='#1565c0'>D13 S</text>
+<text x='575' y='167' font-size='11' fill='#1565c0'>D22 S</text>
+<text x='575' y='318' font-size='11' fill='#1565c0'>D19 S</text>
+<text x='575' y='468' font-size='11' fill='#1565c0'>D18 S</text>
+<text x='575' y='618' font-size='11' fill='#1565c0'>D23 S</text>
 <path d='M70,711 L70,725' fill='none' stroke='#d32f2f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' />
 <text x='76' y='723' font-size='13' font-weight='700' fill='#d32f2f' ></text>
 <text x='60' y='704' font-size='12' font-weight='700' fill='#d32f2f'>+5V rail</text>
@@ -164,130 +164,178 @@
 <text x='60' y='752' font-size='12' fill='#333'>Power: USB → ESP32 Type-C → shield. V pins = 5 V (JUMP on V+5V). 3.3 V from power block R3. All GNDs common.</text>
 <text x='60' y='769' font-size='12' fill='#333'>Values measured in B1: power block R1/R2 = 5 V, R3/R4 = 3.3 V, L1–L4 = GND.</text>
 <rect x='950' y='85' width='920' height='690' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
-<text x='966' y='111' font-size='18' font-weight='700' fill='#1d2a44'>2 · Shield header: what goes on every pin (left header, top → bottom)</text>
-<rect x='970' y='125' width='880' height='37' rx='6' fill='#1f3b6e' stroke='none' />
-<text x='980' y='149' font-size='14' font-weight='700' fill='#fff'>Row</text>
-<text x='1060' y='149' font-size='14' font-weight='700' fill='#fff'>S  (outer edge)</text>
-<text x='1330' y='149' font-size='14' font-weight='700' fill='#fff'>V  (= 5 V)</text>
-<text x='1580' y='149' font-size='14' font-weight='700' fill='#fff'>G  (= GND, next to ESP32)</text>
-<rect x='970' y='162' width='880' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
-<text x='980' y='186' font-size='15' font-weight='400' fill='#999'>EN</text>
-<text x='1062' y='186' font-size='14' fill='#bbb'>—</text>
-<text x='1332' y='186' font-size='14' fill='#bbb'>—</text>
-<text x='1582' y='186' font-size='14' fill='#bbb'>—</text>
-<rect x='970' y='199' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='223' font-size='15' font-weight='700' fill='#111'>VP</text>
-<text x='1062' y='223' font-size='14' fill='#bbb'>—</text>
-<rect x='1326' y='204' width='238' height='27' rx='5' fill='#ffebee' stroke='#e53935' stroke-width='1.5'/>
-<circle cx='1338' cy='217.5' r='6' fill='#e53935' />
-<text x='1350' y='222' font-size='12.5' font-weight='600' fill='#e53935'>wire → breadboard +5V rail</text>
-<rect x='1576' y='204' width='268' height='27' rx='5' fill='#e3f2fd' stroke='#1e88e5' stroke-width='1.5'/>
-<circle cx='1588' cy='217.5' r='6' fill='#1e88e5' />
-<text x='1600' y='222' font-size='12.5' font-weight='600' fill='#1e88e5'>wire → breadboard GND rail</text>
-<rect x='970' y='236' width='880' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
-<text x='980' y='260' font-size='15' font-weight='400' fill='#999'>VN</text>
-<text x='1062' y='260' font-size='14' fill='#bbb'>—</text>
-<text x='1332' y='260' font-size='14' fill='#bbb'>—</text>
-<text x='1582' y='260' font-size='14' fill='#bbb'>—</text>
-<rect x='970' y='273' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='297' font-size='15' font-weight='700' fill='#111'>D34</text>
-<rect x='1056' y='278' width='258' height='27' rx='5' fill='#ffebee' stroke='#c62828' stroke-width='1.5'/>
-<circle cx='1068' cy='291.5' r='6' fill='#c62828' />
-<text x='1080' y='296' font-size='12.5' font-weight='600' fill='#c62828'>RED ← bb row 10 (S1 divider) ✓</text>
-<text x='1332' y='297' font-size='14' fill='#bbb'>—</text>
-<rect x='1576' y='278' width='268' height='27' rx='5' fill='#fff3e0' stroke='#f08c00' stroke-width='1.5'/>
-<circle cx='1588' cy='291.5' r='6' fill='#f08c00' />
-<text x='1600' y='296' font-size='12.5' font-weight='600' fill='#f08c00'>ORANGE ← bb row 15 (S1) ✓</text>
-<rect x='970' y='310' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='334' font-size='15' font-weight='700' fill='#111'>D35</text>
-<rect x='1056' y='315' width='258' height='27' rx='5' fill='#e1f5fe' stroke='#0277bd' stroke-width='1.5'/>
-<circle cx='1068' cy='328.5' r='6' fill='#0277bd' />
-<text x='1080' y='333' font-size='12.5' font-weight='600' fill='#0277bd'>← bb row 10, f–j side (S2)</text>
-<text x='1332' y='334' font-size='14' fill='#bbb'>—</text>
-<rect x='1576' y='315' width='268' height='27' rx='5' fill='#eceff1' stroke='#546e7a' stroke-width='1.5'/>
-<circle cx='1588' cy='328.5' r='6' fill='#546e7a' />
-<text x='1600' y='333' font-size='12.5' font-weight='600' fill='#546e7a'>← bb row 15, f–j side (S2)</text>
-<rect x='970' y='347' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='371' font-size='15' font-weight='700' fill='#111'>D32</text>
-<rect x='1056' y='352' width='258' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
-<circle cx='1068' cy='365.5' r='6' fill='#1565c0' />
-<text x='1080' y='370' font-size='12.5' font-weight='600' fill='#1565c0'>S1 Trig</text>
-<rect x='1326' y='352' width='238' height='27' rx='5' fill='#ffebee' stroke='#d32f2f' stroke-width='1.5'/>
-<circle cx='1338' cy='365.5' r='6' fill='#d32f2f' />
-<text x='1350' y='370' font-size='12.5' font-weight='600' fill='#d32f2f'>S1 Vcc</text>
-<rect x='1576' y='352' width='268' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
-<circle cx='1588' cy='365.5' r='6' fill='#222' />
-<text x='1600' y='370' font-size='12.5' font-weight='600' fill='#222'>S1 Gnd</text>
-<rect x='970' y='384' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='408' font-size='15' font-weight='700' fill='#111'>D33</text>
-<rect x='1056' y='389' width='258' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
-<circle cx='1068' cy='402.5' r='6' fill='#1565c0' />
-<text x='1080' y='407' font-size='12.5' font-weight='600' fill='#1565c0'>S2 Trig</text>
-<rect x='1326' y='389' width='238' height='27' rx='5' fill='#ffebee' stroke='#d32f2f' stroke-width='1.5'/>
-<circle cx='1338' cy='402.5' r='6' fill='#d32f2f' />
-<text x='1350' y='407' font-size='12.5' font-weight='600' fill='#d32f2f'>S2 Vcc</text>
-<rect x='1576' y='389' width='268' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
-<circle cx='1588' cy='402.5' r='6' fill='#222' />
-<text x='1600' y='407' font-size='12.5' font-weight='600' fill='#222'>S2 Gnd</text>
-<rect x='970' y='421' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='445' font-size='15' font-weight='700' fill='#111'>D25</text>
-<rect x='1056' y='426' width='258' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
-<circle cx='1068' cy='439.5' r='6' fill='#1565c0' />
-<text x='1080' y='444' font-size='12.5' font-weight='600' fill='#1565c0'>Buzzer I/O</text>
-<rect x='1326' y='426' width='238' height='27' rx='5' fill='#fff8e1' stroke='#b00020' stroke-width='1.5'/>
-<circle cx='1338' cy='439.5' r='6' fill='#b00020' />
-<text x='1350' y='444' font-size='12.5' font-weight='600' fill='#b00020'>EMPTY (5 V! buzzer uses 3.3 V)</text>
-<rect x='1576' y='426' width='268' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
-<circle cx='1588' cy='439.5' r='6' fill='#222' />
-<text x='1600' y='444' font-size='12.5' font-weight='600' fill='#222'>Buzzer GND</text>
-<rect x='970' y='458' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='482' font-size='15' font-weight='700' fill='#111'>D26</text>
-<rect x='1056' y='463' width='258' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
-<circle cx='1068' cy='476.5' r='6' fill='#1565c0' />
-<text x='1080' y='481' font-size='12.5' font-weight='600' fill='#1565c0'>IR INNER OUT</text>
-<rect x='1326' y='463' width='238' height='27' rx='5' fill='#fff8e1' stroke='#b00020' stroke-width='1.5'/>
-<circle cx='1338' cy='476.5' r='6' fill='#b00020' />
-<text x='1350' y='481' font-size='12.5' font-weight='600' fill='#b00020'>EMPTY (5 V! IR uses 3.3 V)</text>
-<rect x='1576' y='463' width='268' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
-<circle cx='1588' cy='476.5' r='6' fill='#222' />
-<text x='1600' y='481' font-size='12.5' font-weight='600' fill='#222'>IR INNER GND</text>
-<rect x='970' y='495' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='519' font-size='15' font-weight='700' fill='#111'>D27</text>
-<rect x='1056' y='500' width='258' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
-<circle cx='1068' cy='513.5' r='6' fill='#1565c0' />
-<text x='1080' y='518' font-size='12.5' font-weight='600' fill='#1565c0'>IR OUTER OUT</text>
-<rect x='1326' y='500' width='238' height='27' rx='5' fill='#fff8e1' stroke='#b00020' stroke-width='1.5'/>
-<circle cx='1338' cy='513.5' r='6' fill='#b00020' />
-<text x='1350' y='518' font-size='12.5' font-weight='600' fill='#b00020'>EMPTY (5 V! IR uses 3.3 V)</text>
-<rect x='1576' y='500' width='268' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
-<circle cx='1588' cy='513.5' r='6' fill='#222' />
-<text x='1600' y='518' font-size='12.5' font-weight='600' fill='#222'>IR OUTER GND</text>
-<rect x='970' y='532' width='880' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
-<text x='980' y='556' font-size='15' font-weight='400' fill='#999'>D14</text>
-<text x='1062' y='556' font-size='14' fill='#bbb'>—</text>
-<text x='1332' y='556' font-size='14' fill='#bbb'>—</text>
-<text x='1582' y='556' font-size='14' fill='#bbb'>—</text>
-<rect x='970' y='569' width='880' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
-<text x='980' y='593' font-size='15' font-weight='400' fill='#999'>D12</text>
-<text x='1062' y='593' font-size='14' fill='#bbb'>—</text>
-<text x='1332' y='593' font-size='14' fill='#bbb'>—</text>
-<text x='1582' y='593' font-size='14' fill='#bbb'>—</text>
-<rect x='970' y='606' width='880' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
-<text x='980' y='630' font-size='15' font-weight='700' fill='#111'>D13</text>
-<rect x='1056' y='611' width='258' height='27' rx='5' fill='#fff3e0' stroke='#e65100' stroke-width='1.5'/>
-<circle cx='1068' cy='624.5' r='6' fill='#e65100' />
-<text x='1080' y='629' font-size='12.5' font-weight='600' fill='#e65100'>Servo ORANGE</text>
-<rect x='1326' y='611' width='238' height='27' rx='5' fill='#ffebee' stroke='#d32f2f' stroke-width='1.5'/>
-<circle cx='1338' cy='624.5' r='6' fill='#d32f2f' />
-<text x='1350' y='629' font-size='12.5' font-weight='600' fill='#d32f2f'>Servo RED</text>
-<rect x='1576' y='611' width='268' height='27' rx='5' fill='#efebe9' stroke='#5d4037' stroke-width='1.5'/>
-<circle cx='1588' cy='624.5' r='6' fill='#5d4037' />
-<text x='1600' y='629' font-size='12.5' font-weight='600' fill='#5d4037'>Servo BROWN</text>
-<rect x='970' y='661' width='880' height='92' rx='8' fill='#fff8e1' stroke='#f0c36d' />
-<text x='984' y='685' font-size='14' font-weight='700'>2×4 power block (bottom-left of the shield, USB-C at the bottom):</text>
-<text x='984' y='707' font-size='13'>R3 (3rd pin from top, right column, 3.3 V)  →  wire to breadboard +3.3V rail.   Nothing else on the block.</text>
-<text x='984' y='727' font-size='13'>JUMP cap stays on V + 5V.  USB cable into the ESP32's own Type-C port only (not the shield's USB5V port).</text>
-<text x='984' y='745' font-size='12.5' fill='#2e7d32' font-weight='600'>✓ = already wired in B1.  Unused rows stay empty.</text>
+<text x='966' y='111' font-size='18' font-weight='700' fill='#1d2a44'>2 · Shield headers (pin map v2) — what goes on every pin, top → bottom</text>
+<text x='965' y='138' font-size='14' font-weight='700' fill='#1d2a44'>LEFT header (ultrasonic only)</text>
+<rect x='965' y='150' width='440' height='37' rx='6' fill='#1f3b6e' stroke='none' />
+<text x='973' y='174' font-size='12.5' font-weight='700' fill='#fff'>Row</text>
+<text x='1025' y='174' font-size='12.5' font-weight='700' fill='#fff'>S (outer)</text>
+<text x='1175' y='174' font-size='12.5' font-weight='700' fill='#fff'>V (5 V)</text>
+<text x='1275' y='174' font-size='12.5' font-weight='700' fill='#fff'>G (by ESP32)</text>
+<rect x='965' y='187' width='440' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
+<text x='973' y='211' font-size='14' font-weight='400' fill='#999'>EN</text>
+<text x='1027' y='211' font-size='14' fill='#bbb'>—</text>
+<text x='1177' y='211' font-size='14' fill='#bbb'>—</text>
+<text x='1277' y='211' font-size='14' fill='#bbb'>—</text>
+<rect x='965' y='224' width='440' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='973' y='248' font-size='14' font-weight='700' fill='#111'>VP</text>
+<text x='1027' y='248' font-size='14' fill='#bbb'>—</text>
+<rect x='1171' y='229' width='92' height='27' rx='5' fill='#ffebee' stroke='#e53935' stroke-width='1.5'/>
+<text x='1177' y='247' font-size='11.5' font-weight='600' fill='#e53935'>→ bb +5V rail</text>
+<rect x='1271' y='229' width='130' height='27' rx='5' fill='#e3f2fd' stroke='#1e88e5' stroke-width='1.5'/>
+<text x='1277' y='247' font-size='11.5' font-weight='600' fill='#1e88e5'>→ bb GND rail</text>
+<rect x='965' y='261' width='440' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
+<text x='973' y='285' font-size='14' font-weight='400' fill='#999'>VN</text>
+<text x='1027' y='285' font-size='14' fill='#bbb'>—</text>
+<text x='1177' y='285' font-size='14' fill='#bbb'>—</text>
+<text x='1277' y='285' font-size='14' fill='#bbb'>—</text>
+<rect x='965' y='298' width='440' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='973' y='322' font-size='14' font-weight='700' fill='#111'>D34</text>
+<rect x='1021' y='303' width='142' height='27' rx='5' fill='#ffebee' stroke='#c62828' stroke-width='1.5'/>
+<text x='1027' y='321' font-size='11.5' font-weight='600' fill='#c62828'>← bb row 10 (S1)</text>
+<text x='1177' y='322' font-size='14' fill='#bbb'>—</text>
+<rect x='1271' y='303' width='130' height='27' rx='5' fill='#fff3e0' stroke='#f08c00' stroke-width='1.5'/>
+<text x='1277' y='321' font-size='11.5' font-weight='600' fill='#f08c00'>← bb row 15 (S1)</text>
+<rect x='965' y='335' width='440' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='973' y='359' font-size='14' font-weight='700' fill='#111'>D35</text>
+<rect x='1021' y='340' width='142' height='27' rx='5' fill='#e1f5fe' stroke='#0277bd' stroke-width='1.5'/>
+<text x='1027' y='358' font-size='11.5' font-weight='600' fill='#0277bd'>← bb j10 (S2)</text>
+<text x='1177' y='359' font-size='14' fill='#bbb'>—</text>
+<rect x='1271' y='340' width='130' height='27' rx='5' fill='#eceff1' stroke='#546e7a' stroke-width='1.5'/>
+<text x='1277' y='358' font-size='11.5' font-weight='600' fill='#546e7a'>← bb j15 (S2)</text>
+<rect x='965' y='372' width='440' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='973' y='396' font-size='14' font-weight='700' fill='#111'>D32</text>
+<rect x='1021' y='377' width='142' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
+<text x='1027' y='395' font-size='11.5' font-weight='600' fill='#1565c0'>S1 Trig</text>
+<rect x='1171' y='377' width='92' height='27' rx='5' fill='#ffebee' stroke='#d32f2f' stroke-width='1.5'/>
+<text x='1177' y='395' font-size='11.5' font-weight='600' fill='#d32f2f'>S1 Vcc</text>
+<rect x='1271' y='377' width='130' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
+<text x='1277' y='395' font-size='11.5' font-weight='600' fill='#222'>S1 Gnd</text>
+<rect x='965' y='409' width='440' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='973' y='433' font-size='14' font-weight='700' fill='#111'>D33</text>
+<rect x='1021' y='414' width='142' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
+<text x='1027' y='432' font-size='11.5' font-weight='600' fill='#1565c0'>S2 Trig</text>
+<rect x='1171' y='414' width='92' height='27' rx='5' fill='#ffebee' stroke='#d32f2f' stroke-width='1.5'/>
+<text x='1177' y='432' font-size='11.5' font-weight='600' fill='#d32f2f'>S2 Vcc</text>
+<rect x='1271' y='414' width='130' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
+<text x='1277' y='432' font-size='11.5' font-weight='600' fill='#222'>S2 Gnd</text>
+<rect x='965' y='446' width='440' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
+<text x='973' y='470' font-size='14' font-weight='400' fill='#999'>D25</text>
+<text x='1027' y='470' font-size='14' fill='#bbb'>—</text>
+<text x='1177' y='470' font-size='14' fill='#bbb'>—</text>
+<text x='1277' y='470' font-size='14' fill='#bbb'>—</text>
+<rect x='965' y='483' width='440' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
+<text x='973' y='507' font-size='14' font-weight='400' fill='#999'>D26</text>
+<text x='1027' y='507' font-size='14' fill='#bbb'>—</text>
+<text x='1177' y='507' font-size='14' fill='#bbb'>—</text>
+<text x='1277' y='507' font-size='14' fill='#bbb'>—</text>
+<rect x='965' y='520' width='440' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
+<text x='973' y='544' font-size='14' font-weight='400' fill='#999'>D27</text>
+<text x='1027' y='544' font-size='14' fill='#bbb'>—</text>
+<text x='1177' y='544' font-size='14' fill='#bbb'>—</text>
+<text x='1277' y='544' font-size='14' fill='#bbb'>—</text>
+<rect x='965' y='557' width='440' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
+<text x='973' y='581' font-size='14' font-weight='400' fill='#999'>D14</text>
+<text x='1027' y='581' font-size='14' fill='#bbb'>—</text>
+<text x='1177' y='581' font-size='14' fill='#bbb'>—</text>
+<text x='1277' y='581' font-size='14' fill='#bbb'>—</text>
+<rect x='965' y='594' width='440' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
+<text x='973' y='618' font-size='14' font-weight='400' fill='#999'>D12</text>
+<text x='1027' y='618' font-size='14' fill='#bbb'>—</text>
+<text x='1177' y='618' font-size='14' fill='#bbb'>—</text>
+<text x='1277' y='618' font-size='14' fill='#bbb'>—</text>
+<rect x='965' y='631' width='440' height='37' rx='0' fill='#f3f3f3' stroke='#d5d9df' />
+<text x='973' y='655' font-size='14' font-weight='400' fill='#999'>D13</text>
+<text x='1027' y='655' font-size='14' fill='#bbb'>—</text>
+<text x='1177' y='655' font-size='14' fill='#bbb'>—</text>
+<text x='1277' y='655' font-size='14' fill='#bbb'>—</text>
+<text x='1420' y='138' font-size='14' font-weight='700' fill='#1d2a44'>RIGHT header (IR, buzzer, servo) — printed G V S</text>
+<rect x='1420' y='150' width='432' height='37' rx='6' fill='#1f3b6e' stroke='none' />
+<text x='1428' y='174' font-size='12.5' font-weight='700' fill='#fff'>G (by ESP32)</text>
+<text x='1548' y='174' font-size='12.5' font-weight='700' fill='#fff'>V (5 V)</text>
+<text x='1660' y='174' font-size='12.5' font-weight='700' fill='#fff'>S (outer)</text>
+<text x='1800' y='174' font-size='12.5' font-weight='700' fill='#fff'>Row</text>
+<rect x='1420' y='187' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<rect x='1424' y='192' width='112' height='27' rx='5' fill='#efebe9' stroke='#5d4037' stroke-width='1.5'/>
+<text x='1430' y='210' font-size='11.5' font-weight='600' fill='#5d4037'>Servo BROWN</text>
+<rect x='1544' y='192' width='104' height='27' rx='5' fill='#ffebee' stroke='#d32f2f' stroke-width='1.5'/>
+<text x='1550' y='210' font-size='11.5' font-weight='600' fill='#d32f2f'>Servo RED</text>
+<rect x='1656' y='192' width='132' height='27' rx='5' fill='#fff3e0' stroke='#e65100' stroke-width='1.5'/>
+<text x='1662' y='210' font-size='11.5' font-weight='600' fill='#e65100'>Servo ORANGE</text>
+<text x='1800' y='211' font-size='14' font-weight='700' fill='#111'>D23</text>
+<rect x='1420' y='224' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<rect x='1424' y='229' width='112' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
+<text x='1430' y='247' font-size='11.5' font-weight='600' fill='#222'>Buzzer GND</text>
+<rect x='1544' y='229' width='104' height='27' rx='5' fill='#fff8e1' stroke='#b00020' stroke-width='1.5'/>
+<text x='1550' y='247' font-size='11.5' font-weight='600' fill='#b00020'>EMPTY (5 V!)</text>
+<rect x='1656' y='229' width='132' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
+<text x='1662' y='247' font-size='11.5' font-weight='600' fill='#1565c0'>Buzzer I/O</text>
+<text x='1800' y='248' font-size='14' font-weight='700' fill='#111'>D22</text>
+<rect x='1420' y='261' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='285' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='285' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='285' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='285' font-size='14' font-weight='700' fill='#111'>TX0</text>
+<rect x='1420' y='298' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='322' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='322' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='322' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='322' font-size='14' font-weight='700' fill='#111'>RX0</text>
+<rect x='1420' y='335' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='359' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='359' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='359' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='359' font-size='14' font-weight='700' fill='#111'>D21</text>
+<rect x='1420' y='372' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<rect x='1424' y='377' width='112' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
+<text x='1430' y='395' font-size='11.5' font-weight='600' fill='#222'>IR OUTER GND</text>
+<rect x='1544' y='377' width='104' height='27' rx='5' fill='#fff8e1' stroke='#b00020' stroke-width='1.5'/>
+<text x='1550' y='395' font-size='11.5' font-weight='600' fill='#b00020'>EMPTY (5 V!)</text>
+<rect x='1656' y='377' width='132' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
+<text x='1662' y='395' font-size='11.5' font-weight='600' fill='#1565c0'>IR OUTER OUT</text>
+<text x='1800' y='396' font-size='14' font-weight='700' fill='#111'>D19</text>
+<rect x='1420' y='409' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<rect x='1424' y='414' width='112' height='27' rx='5' fill='#eeeeee' stroke='#222' stroke-width='1.5'/>
+<text x='1430' y='432' font-size='11.5' font-weight='600' fill='#222'>IR INNER GND</text>
+<rect x='1544' y='414' width='104' height='27' rx='5' fill='#fff8e1' stroke='#b00020' stroke-width='1.5'/>
+<text x='1550' y='432' font-size='11.5' font-weight='600' fill='#b00020'>EMPTY (5 V!)</text>
+<rect x='1656' y='414' width='132' height='27' rx='5' fill='#e3f2fd' stroke='#1565c0' stroke-width='1.5'/>
+<text x='1662' y='432' font-size='11.5' font-weight='600' fill='#1565c0'>IR INNER OUT</text>
+<text x='1800' y='433' font-size='14' font-weight='700' fill='#111'>D18</text>
+<rect x='1420' y='446' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='470' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='470' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='470' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='470' font-size='14' font-weight='700' fill='#111'>D5</text>
+<rect x='1420' y='483' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='507' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='507' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='507' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='507' font-size='14' font-weight='700' fill='#111'>TX2</text>
+<rect x='1420' y='520' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='544' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='544' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='544' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='544' font-size='14' font-weight='700' fill='#111'>RX2</text>
+<rect x='1420' y='557' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='581' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='581' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='581' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='581' font-size='14' font-weight='700' fill='#111'>D4</text>
+<rect x='1420' y='594' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='618' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='618' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='618' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='618' font-size='14' font-weight='700' fill='#111'>D2</text>
+<rect x='1420' y='631' width='432' height='37' rx='0' fill='#ffffff' stroke='#d5d9df' />
+<text x='1430' y='655' font-size='14' fill='#bbb'>—</text>
+<text x='1550' y='655' font-size='14' fill='#bbb'>—</text>
+<text x='1662' y='655' font-size='14' fill='#bbb'>—</text>
+<text x='1800' y='655' font-size='14' font-weight='700' fill='#111'>D15</text>
+<rect x='965' y='682' width='885' height='96' rx='8' fill='#fff8e1' stroke='#f0c36d' />
+<text x='979' y='704' font-size='12.5' font-weight='700'>Power block (bottom-left, USB-C at bottom): R3 (3rd pin from top, right column, 3.3 V) → breadboard +3.3V rail.</text>
+<text x='979' y='724' font-size='12.5' fill='#b00020' font-weight='600'>IR + buzzer VCC go to that +3.3V rail — so the V pins of D22 / D19 / D18 stay EMPTY (they are 5 V).</text>
+<text x='979' y='744' font-size='12.5'>TX0 / RX0 = USB serial, D5 / D2 / D15 = boot pins: never use.  JUMP cap stays on V + 5V.</text>
+<text x='979' y='764' font-size='12.5' fill='#2e7d32' font-weight='600'>Left header D25 / D26 / D27 / D13 are now EMPTY (they were used in map v1).</text>
 <rect x='30' y='795' width='1150' height='600' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
 <text x='46' y='821' font-size='18' font-weight='700' fill='#1d2a44'>3 · Breadboard (top view) — dividers + power rails</text>
 <rect x='70' y='882' width='960' height='392' rx='10' fill='#f1ece2' stroke='#b9ae99' stroke-width='2'/>
@@ -766,46 +814,46 @@
 <text x='1227' y='987' font-size='14' font-weight='700'>IR OUTER HW-201 (OUT GND VCC)</text>
 <circle cx='1235' cy='1009' r='5' fill='#1565c0' />
 <text x='1247' y='1013' font-size='12.5' font-weight='700'>OUT</text>
-<text x='1320' y='1013' font-size='12.5' fill='#333'>D27 row S</text>
+<text x='1320' y='1013' font-size='12.5' fill='#333'>D19 row S</text>
 <circle cx='1235' cy='1030' r='5' fill='#222' />
 <text x='1247' y='1034' font-size='12.5' font-weight='700'>GND</text>
-<text x='1320' y='1034' font-size='12.5' fill='#333'>D27 row G</text>
+<text x='1320' y='1034' font-size='12.5' fill='#333'>D19 row G</text>
 <circle cx='1235' cy='1051' r='5' fill='#ef6c00' />
 <text x='1247' y='1055' font-size='12.5' font-weight='700'>VCC</text>
-<text x='1320' y='1055' font-size='12.5' fill='#333'>+3.3V rail (col 18)</text>
+<text x='1320' y='1055' font-size='12.5' fill='#333'>+3.3V rail (next to R3)</text>
 <rect x='1540' y='965' width='320' height='100' rx='8' fill='#fff' stroke='#90a4ae' />
 <text x='1552' y='987' font-size='14' font-weight='700'>IR INNER HW-201 (OUT GND VCC)</text>
 <circle cx='1560' cy='1009' r='5' fill='#1565c0' />
 <text x='1572' y='1013' font-size='12.5' font-weight='700'>OUT</text>
-<text x='1645' y='1013' font-size='12.5' fill='#333'>D26 row S</text>
+<text x='1645' y='1013' font-size='12.5' fill='#333'>D18 row S</text>
 <circle cx='1560' cy='1030' r='5' fill='#222' />
 <text x='1572' y='1034' font-size='12.5' font-weight='700'>GND</text>
-<text x='1645' y='1034' font-size='12.5' fill='#333'>D26 row G</text>
+<text x='1645' y='1034' font-size='12.5' fill='#333'>D18 row G</text>
 <circle cx='1560' cy='1051' r='5' fill='#ef6c00' />
 <text x='1572' y='1055' font-size='12.5' font-weight='700'>VCC</text>
-<text x='1645' y='1055' font-size='12.5' fill='#333'>+3.3V rail (col 19)</text>
+<text x='1645' y='1055' font-size='12.5' fill='#333'>+3.3V rail (next to R3)</text>
 <rect x='1215' y='1075' width='320' height='100' rx='8' fill='#fff' stroke='#90a4ae' />
 <text x='1227' y='1097' font-size='14' font-weight='700'>Buzzer MH-FMD (VCC I/O GND)</text>
 <circle cx='1235' cy='1119' r='5' fill='#ef6c00' />
 <text x='1247' y='1123' font-size='12.5' font-weight='700'>VCC</text>
-<text x='1320' y='1123' font-size='12.5' fill='#333'>+3.3V rail (col 20)</text>
+<text x='1320' y='1123' font-size='12.5' fill='#333'>+3.3V rail (next to R3)</text>
 <circle cx='1235' cy='1140' r='5' fill='#1565c0' />
 <text x='1247' y='1144' font-size='12.5' font-weight='700'>I/O</text>
-<text x='1320' y='1144' font-size='12.5' fill='#333'>D25 row S</text>
+<text x='1320' y='1144' font-size='12.5' fill='#333'>D22 row S</text>
 <circle cx='1235' cy='1161' r='5' fill='#222' />
 <text x='1247' y='1165' font-size='12.5' font-weight='700'>GND</text>
-<text x='1320' y='1165' font-size='12.5' fill='#333'>D25 row G</text>
+<text x='1320' y='1165' font-size='12.5' fill='#333'>D22 row G</text>
 <rect x='1540' y='1075' width='320' height='100' rx='8' fill='#fff' stroke='#90a4ae' />
-<text x='1552' y='1097' font-size='14' font-weight='700'>Servo SG90 — plug straight on D13</text>
+<text x='1552' y='1097' font-size='14' font-weight='700'>Servo SG90 — plug straight on D23</text>
 <circle cx='1560' cy='1119' r='5' fill='#e65100' />
 <text x='1572' y='1123' font-size='12.5' font-weight='700'>orange</text>
-<text x='1645' y='1123' font-size='12.5' fill='#333'>D13 row S (outer edge)</text>
+<text x='1645' y='1123' font-size='12.5' fill='#333'>D23 row S (outer edge)</text>
 <circle cx='1560' cy='1140' r='5' fill='#d32f2f' />
 <text x='1572' y='1144' font-size='12.5' font-weight='700'>red</text>
-<text x='1645' y='1144' font-size='12.5' fill='#333'>D13 row V (middle)</text>
+<text x='1645' y='1144' font-size='12.5' fill='#333'>D23 row V (middle)</text>
 <circle cx='1560' cy='1161' r='5' fill='#5d4037' />
 <text x='1572' y='1165' font-size='12.5' font-weight='700'>brown</text>
-<text x='1645' y='1165' font-size='12.5' fill='#333'>D13 row G (next to ESP32)</text>
+<text x='1645' y='1165' font-size='12.5' fill='#333'>D23 row G (next to ESP32)</text>
 <rect x='1215' y='1185' width='645' height='78' rx='8' fill='#fff' stroke='#90a4ae' />
 <text x='1227' y='1207' font-size='14' font-weight='700'>Capacitor C1 470 µF 25 V — straight into the breadboard</text>
 <circle cx='1235' cy='1229' r='5' fill='#d32f2f' />
@@ -820,11 +868,11 @@
 <text x='1229' y='1337' font-size='12.5' fill='#333'>• Any VCC on a G pin, or IR / buzzer VCC on a V pin (V = 5 V).</text>
 <text x='1229' y='1357' font-size='12.5' fill='#333'>• Capacitor backwards (stripe on +5V). • Shield USB5V port + ESP32 USB at the same time.</text>
 <rect x='30' y='1410' width='1840' height='215' rx='10' fill='#fff4f4' stroke='#e3a3a3' />
-<text x='46' y='1436' font-size='16' font-weight='700' fill='#8a0016'>Pre-power checklist — reply "full build wired, checklist OK" + 3 photos (shield header from above, breadboard from above, power block)</text>
+<text x='46' y='1436' font-size='16' font-weight='700' fill='#8a0016'>Pre-power checklist — move one part at a time (USB unplugged), then reply "ready" so it can be tested</text>
 <text x='52' y='1464' font-size='14' fill='#222'>☐ USB unplugged the whole time. Brown probe wire is no longer loose: its female end is on the S1 Echo pin.</text>
 <text x='52' y='1486' font-size='14' fill='#222'>☐ S1 divider unchanged (done in B1). S2 divider on the f–j side: 1k i5–i10, 2.2k h10–h15 (1k = brown-black-red, 2.2k = red-red-red).</text>
-<text x='52' y='1508' font-size='14' fill='#222'>☐ D25 / D26 / D27 rows: only S and G used, V pins EMPTY. D32 / D33 rows: V, S and G all used (ultrasonic needs 5 V).</text>
-<text x='52' y='1530' font-size='14' fill='#222'>☐ Servo plug on D13: orange on the outer S pin, brown next to the ESP32.</text>
+<text x='52' y='1508' font-size='14' fill='#222'>☐ Right header D22 / D19 / D18 rows: only S and G used, V pins EMPTY. D32 / D33 rows: V, S and G all used (ultrasonic needs 5 V).</text>
+<text x='52' y='1530' font-size='14' fill='#222'>☐ Servo plug on D23 (right header): orange on the outer S pin, brown next to the ESP32.</text>
 <text x='52' y='1552' font-size='14' fill='#222'>☐ Capacitor stripe leg in the blue GND rail. VP row V → red +5V rail, VP row G → blue GND rail. Power block R3 → +3.3V rail (other side).</text>
 <text x='52' y='1574' font-size='14' fill='#222'>☐ Three VCC wires (IR OUTER, IR INNER, buzzer) in the +3.3V rail. No bare metal touching. JUMP cap still on V + 5V.</text>
 <text x='52' y='1596' font-size='14' fill='#222'>☐ Jumpers used: 12 F-F (sensors, IR, buzzer to shield) and 12 M-F (breadboard ↔ shield / modules), 3 of them already in place.</text>

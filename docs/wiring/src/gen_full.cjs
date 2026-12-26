@@ -21,8 +21,8 @@ const C = {
 
 s.push(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}' viewBox='0 0 ${W} ${H}' font-family='Segoe UI, Arial, sans-serif'>`);
 rect(0, 0, W, H, '#fff');
-t(30, 42, 'Smart Parking — FULL final circuit (ESP32 + shield, 2× HC-SR04, 2× IR, buzzer, SG90 servo)', "font-size='26' font-weight='700' fill='#111'");
-t(30, 68, 'Wire everything with USB UNPLUGGED. Pin map = context.md Section 4.2 (unchanged). Shield rows are S · V · G with S on the outer edge, G next to the ESP32.', "font-size='15' fill='#b00020' font-weight='600'");
+t(30, 42, 'Smart Parking — FULL final circuit, pin map v2 (ESP32 + shield, 2× HC-SR04, 2× IR, buzzer, SG90 servo)', "font-size='26' font-weight='700' fill='#111'");
+t(30, 68, 'Wire everything with USB UNPLUGGED. Pin map v2 = context.md Section 4.2 (26 Dec 2026). On BOTH headers S is on the outer edge and G next to the ESP32.', "font-size='15' fill='#b00020' font-weight='600'");
 
 const panel = (x, y, w, h, title) => {
   rect(x, y, w, h, '#f7f8fa', '#c9ced6', 10);
@@ -98,14 +98,14 @@ const rmod = (y0, title, sub, pins, sigIdx, g, f, rails) => {
     else if (rails[i] === '5') { line(`M735,${py} L700,${py}`, C.v5); flag(700, py, '+5V', C.v5, true); }
   });
 };
-rmod(130, 'Buzzer MH-FMD', 'active-LOW (低电平触发)', ['VCC', 'I/O', 'GND'], 1, 25, 'BUZZER', ['33', null, 'G']);
-rmod(280, 'IR OUTER  HW-201', '4 cm before barrier', ['OUT', 'GND', 'VCC'], 0, 27, 'IR_OUTER', [null, 'G', '33']);
-rmod(430, 'IR INNER  HW-201', '4 cm after barrier', ['OUT', 'GND', 'VCC'], 0, 26, 'IR_INNER', [null, 'G', '33']);
-rmod(580, 'Servo SG90', 'gate: 0° closed, 90° open', ['orange (sig)', 'red (+5V)', 'brown (GND)'], 0, 13, 'SERVO', [null, '5', 'G']);
-t(575, 167, 'D25 S', "font-size='11' fill='#1565c0'");
-t(575, 318, 'D27 S', "font-size='11' fill='#1565c0'");
-t(575, 468, 'D26 S', "font-size='11' fill='#1565c0'");
-t(575, 618, 'D13 S', "font-size='11' fill='#1565c0'");
+rmod(130, 'Buzzer MH-FMD', 'active-LOW (低电平触发)', ['VCC', 'I/O', 'GND'], 1, 22, 'BUZZER', ['33', null, 'G']);
+rmod(280, 'IR OUTER  HW-201', '4 cm before barrier', ['OUT', 'GND', 'VCC'], 0, 19, 'IR_OUTER', [null, 'G', '33']);
+rmod(430, 'IR INNER  HW-201', '4 cm after barrier', ['OUT', 'GND', 'VCC'], 0, 18, 'IR_INNER', [null, 'G', '33']);
+rmod(580, 'Servo SG90', 'gate: 0° closed, 90° open', ['orange (sig)', 'red (+5V)', 'brown (GND)'], 0, 23, 'SERVO', [null, '5', 'G']);
+t(575, 167, 'D22 S', "font-size='11' fill='#1565c0'");
+t(575, 318, 'D19 S', "font-size='11' fill='#1565c0'");
+t(575, 468, 'D18 S', "font-size='11' fill='#1565c0'");
+t(575, 618, 'D23 S', "font-size='11' fill='#1565c0'");
 
 // capacitor + power summary
 const cy = 718;
@@ -124,46 +124,69 @@ t(60, 769, 'Values measured in B1: power block R1/R2 = 5 V, R3/R4 = 3.3 V, L1–
 // =====================================================================
 // Panel 2: shield header map
 // =====================================================================
-panel(950, 85, 920, 690, '2 · Shield header: what goes on every pin (left header, top → bottom)');
-const tx = 970, cw = [80, 270, 250, 280], hy = 125, rh = 37;
-const cols = [tx, tx + cw[0], tx + cw[0] + cw[1], tx + cw[0] + cw[1] + cw[2]];
-rect(tx, hy, cw.reduce((a, b) => a + b), rh, '#1f3b6e', 'none', 6);
-['Row', 'S  (outer edge)', 'V  (= 5 V)', 'G  (= GND, next to ESP32)'].forEach((h, i) => t(cols[i] + 10, hy + 24, h, "font-size='14' font-weight='700' fill='#fff'"));
+panel(950, 85, 920, 690, '2 · Shield headers (pin map v2) — what goes on every pin, top → bottom');
 const EMPTY = ['—', '#9e9e9e', '#fafafa'];
-const rows = [
+const V5X = ['EMPTY (5 V!)', '#b00020', '#fff8e1'];
+const hdrTable = (tx, title, heads, cw, rows) => {
+  const hy = 150, rh = 37, W = cw.reduce((a, b) => a + b);
+  const cols = cw.map((_, i) => tx + cw.slice(0, i).reduce((a, b) => a + b, 0));
+  t(tx, hy - 12, title, "font-size='14' font-weight='700' fill='#1d2a44'");
+  rect(tx, hy, W, rh, '#1f3b6e', 'none', 6);
+  heads.forEach((h, i) => t(cols[i] + 8, hy + 24, h, "font-size='12.5' font-weight='700' fill='#fff'"));
+  rows.forEach((r, i) => {
+    const y = hy + rh * (i + 1);
+    const used = r.slice(1).some(c => c !== EMPTY);
+    rect(tx, y, W, rh, used ? '#ffffff' : '#f3f3f3', '#d5d9df');
+    for (let c = 0; c < 4; c++) {
+      const cell = r[c];
+      if (typeof cell === 'string') { t(cols[c] + 8, y + 24, cell, `font-size='14' font-weight='${used ? 700 : 400}' fill='${used ? '#111' : '#999'}'`); continue; }
+      if (cell === EMPTY) { t(cols[c] + 10, y + 24, '—', "font-size='14' fill='#bbb'"); continue; }
+      const [label, col, bg] = cell;
+      rect(cols[c] + 4, y + 5, cw[c] - 8, rh - 10, bg, col, 5, "stroke-width='1.5'");
+      t(cols[c] + 10, y + 23, label, `font-size='11.5' font-weight='600' fill='${col === C.gnd ? '#222' : col}'`);
+    }
+  });
+};
+// LEFT header: S outer (left), G next to ESP32 (right). Columns: Row | S | V | G
+hdrTable(965, 'LEFT header (ultrasonic only)', ['Row', 'S (outer)', 'V (5 V)', 'G (by ESP32)'], [52, 150, 100, 138], [
   ['EN', EMPTY, EMPTY, EMPTY],
-  ['VP', EMPTY, ['wire → breadboard +5V rail', C.rail5, '#ffebee'], ['wire → breadboard GND rail', C.railG, '#e3f2fd']],
+  ['VP', EMPTY, ['→ bb +5V rail', C.rail5, '#ffebee'], ['→ bb GND rail', C.railG, '#e3f2fd']],
   ['VN', EMPTY, EMPTY, EMPTY],
-  ['D34', ['RED ← bb row 10 (S1 divider) ✓', C.d34s, '#ffebee'], EMPTY, ['ORANGE ← bb row 15 (S1) ✓', C.d34g, '#fff3e0']],
-  ['D35', ['← bb row 10, f–j side (S2)', C.d35s, '#e1f5fe'], EMPTY, ['← bb row 15, f–j side (S2)', C.d35g, '#eceff1']],
+  ['D34', ['← bb row 10 (S1)', C.d34s, '#ffebee'], EMPTY, ['← bb row 15 (S1)', C.d34g, '#fff3e0']],
+  ['D35', ['← bb j10 (S2)', C.d35s, '#e1f5fe'], EMPTY, ['← bb j15 (S2)', C.d35g, '#eceff1']],
   ['D32', ['S1 Trig', C.sig, '#e3f2fd'], ['S1 Vcc', C.v5, '#ffebee'], ['S1 Gnd', C.gnd, '#eeeeee']],
   ['D33', ['S2 Trig', C.sig, '#e3f2fd'], ['S2 Vcc', C.v5, '#ffebee'], ['S2 Gnd', C.gnd, '#eeeeee']],
-  ['D25', ['Buzzer I/O', C.sig, '#e3f2fd'], ['EMPTY (5 V! buzzer uses 3.3 V)', '#b00020', '#fff8e1'], ['Buzzer GND', C.gnd, '#eeeeee']],
-  ['D26', ['IR INNER OUT', C.sig, '#e3f2fd'], ['EMPTY (5 V! IR uses 3.3 V)', '#b00020', '#fff8e1'], ['IR INNER GND', C.gnd, '#eeeeee']],
-  ['D27', ['IR OUTER OUT', C.sig, '#e3f2fd'], ['EMPTY (5 V! IR uses 3.3 V)', '#b00020', '#fff8e1'], ['IR OUTER GND', C.gnd, '#eeeeee']],
+  ['D25', EMPTY, EMPTY, EMPTY],
+  ['D26', EMPTY, EMPTY, EMPTY],
+  ['D27', EMPTY, EMPTY, EMPTY],
   ['D14', EMPTY, EMPTY, EMPTY],
   ['D12', EMPTY, EMPTY, EMPTY],
-  ['D13', ['Servo ORANGE', '#e65100', '#fff3e0'], ['Servo RED', C.v5, '#ffebee'], ['Servo BROWN', '#5d4037', '#efebe9']],
-];
-rows.forEach((r, i) => {
-  const y = hy + rh * (i + 1);
-  const used = r.slice(1).some(c => c !== EMPTY);
-  rect(tx, y, cw.reduce((a, b) => a + b), rh, used ? '#ffffff' : '#f3f3f3', '#d5d9df');
-  t(cols[0] + 10, y + 24, r[0], `font-size='15' font-weight='${used ? 700 : 400}' fill='${used ? '#111' : '#999'}'`);
-  for (let c = 1; c <= 3; c++) {
-    const [label, col, bg] = r[c];
-    if (r[c] === EMPTY) { t(cols[c] + 12, y + 24, '—', "font-size='14' fill='#bbb'"); continue; }
-    rect(cols[c] + 6, y + 5, cw[c] - 12, rh - 10, bg, col, 5, "stroke-width='1.5'");
-    dot(cols[c] + 18, y + rh / 2, 6, col);
-    t(cols[c] + 30, y + 23, label, `font-size='12.5' font-weight='600' fill='${col === C.gnd ? '#222' : col}'`);
-  }
-});
-const py0 = hy + rh * 14 + 18;
-rect(tx, py0, 880, 92, '#fff8e1', '#f0c36d', 8);
-t(tx + 14, py0 + 24, '2×4 power block (bottom-left of the shield, USB-C at the bottom):', "font-size='14' font-weight='700'");
-t(tx + 14, py0 + 46, 'R3 (3rd pin from top, right column, 3.3 V)  →  wire to breadboard +3.3V rail.   Nothing else on the block.', "font-size='13'");
-t(tx + 14, py0 + 66, 'JUMP cap stays on V + 5V.  USB cable into the ESP32\'s own Type-C port only (not the shield\'s USB5V port).', "font-size='13'");
-t(tx + 14, py0 + 84, '✓ = already wired in B1.  Unused rows stay empty.', "font-size='12.5' fill='#2e7d32' font-weight='600'");
+  ['D13', EMPTY, EMPTY, EMPTY],
+]);
+// RIGHT header: mirrored — G next to ESP32 (left), S outer (right). Columns: G | V | S | Row
+const R = (row, g, v, s) => [g, v, s, row];
+hdrTable(1420, 'RIGHT header (IR, buzzer, servo) — printed G V S', ['G (by ESP32)', 'V (5 V)', 'S (outer)', 'Row'], [120, 112, 140, 60], [
+  R('D23', ['Servo BROWN', '#5d4037', '#efebe9'], ['Servo RED', C.v5, '#ffebee'], ['Servo ORANGE', '#e65100', '#fff3e0']),
+  R('D22', ['Buzzer GND', C.gnd, '#eeeeee'], V5X, ['Buzzer I/O', C.sig, '#e3f2fd']),
+  R('TX0', EMPTY, EMPTY, EMPTY),
+  R('RX0', EMPTY, EMPTY, EMPTY),
+  R('D21', EMPTY, EMPTY, EMPTY),
+  R('D19', ['IR OUTER GND', C.gnd, '#eeeeee'], V5X, ['IR OUTER OUT', C.sig, '#e3f2fd']),
+  R('D18', ['IR INNER GND', C.gnd, '#eeeeee'], V5X, ['IR INNER OUT', C.sig, '#e3f2fd']),
+  R('D5', EMPTY, EMPTY, EMPTY),
+  R('TX2', EMPTY, EMPTY, EMPTY),
+  R('RX2', EMPTY, EMPTY, EMPTY),
+  R('D4', EMPTY, EMPTY, EMPTY),
+  R('D2', EMPTY, EMPTY, EMPTY),
+  R('D15', EMPTY, EMPTY, EMPTY),
+]);
+// fix: string cells in the right table are in column 3 — hdrTable handles any column
+const py0 = 150 + 37 * 14 + 14;
+rect(965, py0, 885, 96, '#fff8e1', '#f0c36d', 8);
+t(979, py0 + 22, 'Power block (bottom-left, USB-C at bottom): R3 (3rd pin from top, right column, 3.3 V) → breadboard +3.3V rail.', "font-size='12.5' font-weight='700'");
+t(979, py0 + 42, 'IR + buzzer VCC go to that +3.3V rail — so the V pins of D22 / D19 / D18 stay EMPTY (they are 5 V).', "font-size='12.5' fill='#b00020' font-weight='600'");
+t(979, py0 + 62, 'TX0 / RX0 = USB serial, D5 / D2 / D15 = boot pins: never use.  JUMP cap stays on V + 5V.', "font-size='12.5'");
+t(979, py0 + 82, 'Left header D25 / D26 / D27 / D13 are now EMPTY (they were used in map v1).', "font-size='12.5' fill='#2e7d32' font-weight='600'");
 
 // =====================================================================
 // Panel 3: breadboard
@@ -284,10 +307,10 @@ const card = (x, y, w, h, title, lines) => {
 };
 card(1215, 835, 320, 120, 'HC-SR04 S1 (slot 1)  — F-F ×3, M-F ×1', [['Vcc', 'D32 row V', C.v5], ['Trig', 'D32 row S', C.sig], ['Echo', 'breadboard e5 (brown ✓)', C.s1echo], ['Gnd', 'D32 row G', C.gnd]]);
 card(1540, 835, 320, 120, 'HC-SR04 S2 (slot 2)  — F-F ×3, M-F ×1', [['Vcc', 'D33 row V', C.v5], ['Trig', 'D33 row S', C.sig], ['Echo', 'breadboard f5 (NEW)', C.s2echo], ['Gnd', 'D33 row G', C.gnd]]);
-card(1215, 965, 320, 100, 'IR OUTER HW-201 (OUT GND VCC)', [['OUT', 'D27 row S', C.sig], ['GND', 'D27 row G', C.gnd], ['VCC', '+3.3V rail (col 18)', C.v33]]);
-card(1540, 965, 320, 100, 'IR INNER HW-201 (OUT GND VCC)', [['OUT', 'D26 row S', C.sig], ['GND', 'D26 row G', C.gnd], ['VCC', '+3.3V rail (col 19)', C.v33]]);
-card(1215, 1075, 320, 100, 'Buzzer MH-FMD (VCC I/O GND)', [['VCC', '+3.3V rail (col 20)', C.v33], ['I/O', 'D25 row S', C.sig], ['GND', 'D25 row G', C.gnd]]);
-card(1540, 1075, 320, 100, 'Servo SG90 — plug straight on D13', [['orange', 'D13 row S (outer edge)', '#e65100'], ['red', 'D13 row V (middle)', C.v5], ['brown', 'D13 row G (next to ESP32)', '#5d4037']]);
+card(1215, 965, 320, 100, 'IR OUTER HW-201 (OUT GND VCC)', [['OUT', 'D19 row S', C.sig], ['GND', 'D19 row G', C.gnd], ['VCC', '+3.3V rail (next to R3)', C.v33]]);
+card(1540, 965, 320, 100, 'IR INNER HW-201 (OUT GND VCC)', [['OUT', 'D18 row S', C.sig], ['GND', 'D18 row G', C.gnd], ['VCC', '+3.3V rail (next to R3)', C.v33]]);
+card(1215, 1075, 320, 100, 'Buzzer MH-FMD (VCC I/O GND)', [['VCC', '+3.3V rail (next to R3)', C.v33], ['I/O', 'D22 row S', C.sig], ['GND', 'D22 row G', C.gnd]]);
+card(1540, 1075, 320, 100, 'Servo SG90 — plug straight on D23', [['orange', 'D23 row S (outer edge)', '#e65100'], ['red', 'D23 row V (middle)', C.v5], ['brown', 'D23 row G (next to ESP32)', '#5d4037']]);
 card(1215, 1185, 645, 78, 'Capacitor C1 470 µF 25 V — straight into the breadboard', [['+ leg', '+5V rail (red, outer), column 13', C.v5], ['stripe', 'GND rail (blue, inner), column 13 — the pale stripe side is NEGATIVE', C.gnd]]);
 rect(1215, 1273, 645, 108, '#fff3f3', '#e3a3a3', 8);
 t(1229, 1295, 'Never do these (they destroy parts):', "font-size='13.5' font-weight='700' fill='#b00020'");
@@ -297,12 +320,12 @@ t(1229, 1295, 'Never do these (they destroy parts):', "font-size='13.5' font-wei
 // Panel 5: checklist
 // =====================================================================
 rect(30, 1410, 1840, 215, '#fff4f4', '#e3a3a3', 10);
-t(46, 1436, 'Pre-power checklist — reply "full build wired, checklist OK" + 3 photos (shield header from above, breadboard from above, power block)', "font-size='16' font-weight='700' fill='#8a0016'");
+t(46, 1436, 'Pre-power checklist — move one part at a time (USB unplugged), then reply "ready" so it can be tested', "font-size='16' font-weight='700' fill='#8a0016'");
 [
   '☐ USB unplugged the whole time. Brown probe wire is no longer loose: its female end is on the S1 Echo pin.',
   '☐ S1 divider unchanged (done in B1). S2 divider on the f–j side: 1k i5–i10, 2.2k h10–h15 (1k = brown-black-red, 2.2k = red-red-red).',
-  '☐ D25 / D26 / D27 rows: only S and G used, V pins EMPTY. D32 / D33 rows: V, S and G all used (ultrasonic needs 5 V).',
-  '☐ Servo plug on D13: orange on the outer S pin, brown next to the ESP32.',
+  '☐ Right header D22 / D19 / D18 rows: only S and G used, V pins EMPTY. D32 / D33 rows: V, S and G all used (ultrasonic needs 5 V).',
+  '☐ Servo plug on D23 (right header): orange on the outer S pin, brown next to the ESP32.',
   '☐ Capacitor stripe leg in the blue GND rail. VP row V → red +5V rail, VP row G → blue GND rail. Power block R3 → +3.3V rail (other side).',
   '☐ Three VCC wires (IR OUTER, IR INNER, buzzer) in the +3.3V rail. No bare metal touching. JUMP cap still on V + 5V.',
   '☐ Jumpers used: 12 F-F (sensors, IR, buzzer to shield) and 12 M-F (breadboard ↔ shield / modules), 3 of them already in place.',
