@@ -156,3 +156,4 @@
 - Bug found by the user: a slot stayed OCCUPIED after the car left. Cause: the firmware skipped no-echo readings, so FREE was never sent when nothing was within 1 m. Fixed in main-1.4 (no echo = empty reading); verified FREE:100.0 events.
 - Kiosk "not asking for the key" is by design (key remembered per device until the lock button). No code changed.
 - Still to do: 3 clean runs in a row without DB edits, offline behaviour (bridge/ESP32 unplugged → kiosk OFFLINE, gate stays closed), replayed-QR rejection, then [GATE].
+- Paused 26 Dec 2026: the user will run the 3 remaining acceptance tests (3 clean runs, replayed QR, offline) after mounting everything on the actual model board. Server and bridge stopped.
