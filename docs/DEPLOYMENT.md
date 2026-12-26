@@ -17,7 +17,7 @@ The system has three parts.
 ```
 Phone / admin browser ──http(s)──┐
                                  ▼
-              VPS: Node server + React build (PM2, port 3000) ──► MongoDB Atlas
+              VPS: Node server + React build (PM2, port <PORT>) ──► MongoDB Atlas
                                  ▲
                  Socket.io over the internet (GATEWAY_TOKEN)
                                  │
@@ -33,14 +33,16 @@ How it is deployed:
 - `client` is built into `client/dist`. In production, Express serves that folder: one port serves the pages, the API (`/api`) and the live updates (`/socket.io`).
 - Secrets live only in `server/.env` on the VPS. They are never in git.
 
+**Port:** this guide writes `<PORT>` everywhere. The VPS runs other projects, so **do not assume 3000**: pick a free port in step 5a, write it in `server/.env` as `PORT=`, and use the same number in every command and URL below. (3000 is only the app's default when `PORT` is not set.)
+
 URLs once it is running:
 
 | Page | URL |
 |---|---|
-| Driver site | `http://<VPS-IP>:3000/` |
-| Kiosk | `http://<VPS-IP>:3000/kiosk` |
-| Admin | `http://<VPS-IP>:3000/admin` |
-| Health check | `http://<VPS-IP>:3000/api/health` |
+| Driver site | `http://<VPS-IP>:<PORT>/` |
+| Kiosk | `http://<VPS-IP>:<PORT>/kiosk` |
+| Admin | `http://<VPS-IP>:<PORT>/admin` |
+| Health check | `http://<VPS-IP>:<PORT>/api/health` |
 
 ---
 
@@ -93,6 +95,25 @@ Check: the folder contains `server/`, `client/` and `package.json`.
 
 ## 5. Configure secrets: `server/.env`
 
+### 5a. Choose a free port
+
+Other projects on this VPS may already use common ports (3000, 5000, 8080…). List the ports in use:
+
+```bash
+sudo ss -ltnp          # or without sudo: ss -ltn
+pm2 list               # other PM2 apps (check their PORT settings too)
+```
+
+Pick a port that is **not** in the list, for example `3100`:
+
+```bash
+ss -ltn | grep -q ':3100 ' && echo "3100 BUSY, pick another" || echo "3100 free"
+```
+
+Use that number as `<PORT>` in everything below, and tell the human which one you chose. If nginx is used (step 9), the port only has to be free locally: users reach the site on 80/443.
+
+### 5b. Create the file
+
 ```bash
 cp server/.env.example server/.env
 chmod 600 server/.env
@@ -108,13 +129,13 @@ Edit `server/.env` so it contains:
 
 ```
 NODE_ENV=production
-PORT=3000
+PORT=<PORT>                        # a FREE port chosen in step 5a (not hardcoded)
 MONGODB_URI=<Atlas URI from the human; the database name in the path, e.g. /parking_dev or /parking>
 QR_SECRET=<random 64 hex>
 GATEWAY_TOKEN=<random 64 hex>      # the laptop's bridge\.env must use the SAME value
 ADMIN_KEY=<random 64 hex>          # give it to the human privately; used for the admin page and kiosk unlock
 RATE_PER_HOUR=100
-CORS_ORIGINS=http://<VPS-IP>:3000  # exact origin(s) users open, comma-separated
+CORS_ORIGINS=http://<VPS-IP>:<PORT>  # exact origin(s) users open, comma-separated
 TIME_ZONE=Asia/Kolkata
 # TRUST_PROXY=1                    # set only if nginx runs in front (step 9)
 # ENABLE_SIMULATOR=true            # only if the human wants the admin simulator in production (default off)
@@ -161,8 +182,8 @@ Checks:
 
 ```bash
 pm2 status                                   # smartpark: online, restarts not climbing
-curl -s http://localhost:3000/api/health     # {"ok":true,"db":"connected","dbName":"..."}
-curl -sI http://localhost:3000/ | head -1    # HTTP/1.1 200 OK (React app served)
+curl -s http://localhost:<PORT>/api/health     # {"ok":true,"db":"connected","dbName":"..."}
+curl -sI http://localhost:<PORT>/ | head -1    # HTTP/1.1 200 OK (React app served)
 pm2 logs smartpark --lines 30 --nostream     # "[db] connected", "[http] listening ... (production, ...)"
 ```
 
@@ -182,11 +203,11 @@ Ask the human first. With `ufw`:
 
 ```bash
 sudo ufw allow 22/tcp     # keep SSH open first
-sudo ufw allow 3000/tcp   # or 80/443 if nginx is used (step 9)
+sudo ufw allow <PORT>/tcp   # or 80/443 if nginx is used (step 9)
 sudo ufw status
 ```
 
-Check from outside (the human's phone or laptop): `http://<VPS-IP>:3000/api/health` returns `"ok":true`.
+Check from outside (the human's phone or laptop): `http://<VPS-IP>:<PORT>/api/health` returns `"ok":true`.
 
 ---
 
@@ -199,7 +220,7 @@ server {
     listen 80;
     server_name <domain>;
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://127.0.0.1:<PORT>;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;     # Socket.io WebSocket
         proxy_set_header Connection "upgrade";
@@ -214,7 +235,7 @@ Then:
 1. Run `sudo certbot --nginx -d <domain>`.
 2. In `server/.env`, set `TRUST_PROXY=1` and `CORS_ORIGINS=https://<domain>`.
 3. Run `pm2 restart smartpark`.
-4. Close port 3000 in ufw and allow 80/443 instead.
+4. Close port <PORT> in ufw and allow 80/443 instead.
 
 ---
 
@@ -223,7 +244,7 @@ Then:
 Tell the human to set these in `bridge\.env` on the laptop:
 
 ```
-SERVER_URL=http://<VPS-IP>:3000      # or https://<domain>
+SERVER_URL=http://<VPS-IP>:<PORT>      # or https://<domain>
 GATEWAY_TOKEN=<same value as on the VPS>
 ```
 
@@ -241,7 +262,7 @@ git pull
 npm --prefix client ci && npm --prefix client run build
 npm --prefix server ci --omit=dev
 pm2 restart smartpark
-curl -s http://localhost:3000/api/health
+curl -s http://localhost:<PORT>/api/health
 ```
 
 ---
