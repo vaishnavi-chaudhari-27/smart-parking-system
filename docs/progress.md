@@ -161,3 +161,10 @@
 ### 26 Dec 2026 — Model layout
 - `docs/wiring/model_layout.png` made as a suggested plan. The user will design the physical model themselves.
 - User decision: ultrasonic sensors face the car from the slot wall (~2 cm high, wheel stop ~3 cm), recorded in context.md §4.7. Firmware thresholds (12 / 14 cm) unchanged.
+
+### 26 Dec 2026 — Kiosk light theme (before Phase 9)
+- User asked for a light kiosk screen. Only `client/src/styles.css` (kiosk block) changed; no JS or logic changes.
+- Each banner state = light tinted panel + dark text + one strong accent (icon disc, border, progress bar): idle indigo, welcome green, goodbye blue, denied red, timeout amber, wrong slot magenta (still flashes), offline slate.
+- Tiles are white cards; slot tiles keep green/amber/red/magenta tones; activity tags use the same pastel badges as the admin pages. The camera video area stays dark (it shows the picture), with a coloured frame. Start/key overlay is now a white card.
+- The admin top-bar chips keep their dark style (kiosk chip overrides are scoped under `.kiosk`).
+- Checked: screenshots of all 7 banner states + camera + key screen (static mock using the real CSS); `vite build` OK.
