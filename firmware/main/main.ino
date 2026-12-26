@@ -16,7 +16,11 @@
 #include <ESP32Servo.h>
 #include "types.h"  // structs/enums live here so the Arduino prototype generator sees them
 
-const char *FW_VERSION = "main-1.0";
+const char *FW_VERSION = "main-1.1";
+
+// One clock reading per loop() pass, used everywhere. Mixing this with a later
+// millis() call can make "now - start" wrap around to a huge number.
+unsigned long nowMs = 0;
 
 // ---------------- pins (context.md 4.2, map v2) ----------------
 const int PIN_S1_TRIG = 32;
@@ -60,7 +64,7 @@ void buzzApply() {
 }
 void buzzOn() { buzzHeld = true; buzzApply(); }
 void buzzOff() { buzzHeld = false; beepUntil = 0; buzzApply(); }
-void beep(unsigned long ms) { beepUntil = millis() + ms; buzzApply(); }
+void beep(unsigned long ms) { beepUntil = millis() + ms; buzzApply(); }  // compared signed in buzzApply
 
 // ---------------- servo (stepped, detached when idle) ----------------
 Servo gate;
@@ -199,7 +203,7 @@ void gateCloseCmd(unsigned long now) {
 }
 
 void gateOnIr(int i, int value) {
-  unsigned long now = millis();
+  unsigned long now = nowMs;
   lastIrActivity = now;
   if (value == 1 && gs == CLOSING) {          // something entered the lane while closing: re-open
     servoMoveTo(SERVO_OPEN_DEG);
@@ -278,7 +282,7 @@ void selfTest() {
 // ---------------- commands ----------------
 String line;
 void handleCommand(String cmd) {
-  unsigned long now = millis();
+  unsigned long now = nowMs;
   lastHostMs = now;                       // any command proves the host is alive
   if (!cmd.startsWith("CMD:")) return;    // ignore stray text
   cmd = cmd.substring(4);
@@ -340,14 +344,14 @@ void setup() {
   servoPos = servoTarget = SERVO_CLOSED_DEG;
   Serial.println("EVT:GATE:CLOSED");
 
-  unsigned long now = millis();
+  unsigned long now = nowMs = millis();
   lastHostMs = now;           // 15 s of grace for the bridge to start pinging
   usQuietUntil = now + US_QUIET_AFTER_SERVO_MS;
   gateSet(CLOSED, now);
 }
 
 void loop() {
-  unsigned long now = millis();
+  unsigned long now = nowMs = millis();
   serialLoop();
   irLoop(now);
   servoLoop(now);
