@@ -137,3 +137,8 @@
 - The left header was too congested, so IR / buzzer / servo moved to the right header: IR_OUTER D19, IR_INNER D18, buzzer D22, servo D23. Ultrasonic stays on D32/D33/D34/D35. context.md §4.2, §4.6, §7 updated. Discrepancy with the original spec is intentional (user request).
 - bench-1.2 uses the new pins (still holds D25 HIGH temporarily so a not-yet-moved buzzer stays silent). Compiled; upload pending (COM3 absent, USB unplugged during rewire).
 - Pending: confirm right-header V = 5 V and S/G order, move the parts one at a time, regenerate the full_circuit diagram.
+
+### 26 Dec 2026 — Bench bring-up COMPLETE on pin map v2 (bench-1.4)
+- All parts verified on the new pins: US S1/S2, IR OUTER (D19) / INNER (D18), buzzer (D22), servo (D23). bench-1.4 adds IRDIAG and drops the temporary D25 hold.
+- Known item carried into Phase 7: ultrasonic must be ignored while the servo is attached (5 V noise); detach when idle.
+- Next: [GATE] user confirmation → Phase 7 production firmware.

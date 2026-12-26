@@ -85,3 +85,13 @@ Matches the silkscreen. Note: GND and "probe not touching" both read 0, so the l
 - Fix (already in context.md §7, no wiring change): production firmware detaches the servo when idle (moves take ~400 ms) and ignores ultrasonic readings while the gate is moving. To be verified in Phase 7. A separate servo supply (§14) only if that fails, and only after discussing it with the user.
 - Minor: S2 gave occasional −1 among good readings while both sensors faced the same object at 17 cm (probably crosstalk). Production firmware should use median/majority filtering.
 - Earlier "stuck after servo" episode (14 Dec) is explained by the same effect.
+
+## Pin map v2 bring-up (26 Dec 2026, bench-1.2 → 1.4)
+
+- User request: the left header was too congested. IR_OUTER moved to D19, IR_INNER to D18, buzzer to D22, servo to D23 (all right header). Ultrasonic is unchanged. context.md §4.2 updated; diagram regenerated.
+- **Right header orientation confirmed:** printed G·V·S, with G next to the ESP32 and S on the outer edge (mirror of the left side). Proof: buzzer I/O on the outer pin beeps correctly on BUZZ.
+- Tests: buzzer D22 ✅ (5 beeps, silent at idle). IR OUTER D19 ✅ and IR INNER D18 ✅ (each toggles independently with a hand wave). Servo D23 ✅ (0↔90, no reboot, so the right-header V = 5 V works). US S1 / S2 ✅ (5–7 cm with a hand in front).
+- Two false alarms worth remembering:
+  - **IR reads 1 when the module faces something** (table, wires, breadboard). The IRDIAG command (bench-1.3) tells a floating, unconnected pin apart from a driven LOW.
+  - **US reads −1 when aimed at open space** (beyond ~4 m, the 25 ms timeout). Check with a hand at 20 cm before suspecting wiring.
+- Teaching moment: user asked how to tell OUTER from INNER. The modules are identical; the role comes from mounting position (OUTER = road side of the barrier). They are tagged with paper labels.

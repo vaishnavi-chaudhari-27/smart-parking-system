@@ -2,6 +2,7 @@
 // The whole circuit is wired once; each part is tested on its own command.
 //
 // Type a command in the serial monitor (115200 baud) and press Enter:
+//   IRDIAG is each IR OUT wire connected? (pull-up vs pull-down test)
 //   PINS   echo-path check: voltage at both divider midpoints (D34, D35)
 //   B1     rail check: GPIO34 through the 1k/2.2k divider (B1 wiring only)
 //   BUZZ   buzzer: 200 ms beep every 2 s (active-LOW, idle HIGH = silent)
@@ -16,7 +17,7 @@
 
 #include <ESP32Servo.h>
 
-const char *FW_VERSION = "bench-1.2";
+const char *FW_VERSION = "bench-1.4";
 const unsigned long HEARTBEAT_MS = 2000;
 
 // Pin map (context.md Section 4.2). Do not change without asking.
@@ -28,7 +29,6 @@ const int PIN_IR_OUTER = 19;  // right header (pin map v2, 26 Dec 2026)
 const int PIN_IR_INNER = 18;
 const int PIN_BUZZER = 22;   // active-LOW: HIGH = off
 const int PIN_SERVO = 23;
-const int PIN_OLD_BUZZER = 25; // TEMP while rewiring: keeps a buzzer still on D25 silent
 
 const int ADC_PIN_B1 = 34;
 const float DIVIDER_RATIO = 3.2f / 2.2f;
@@ -72,6 +72,21 @@ void runPins(unsigned long now) {
   lastPins = now;
   float v34 = analogReadMilliVolts(34) / 1000.0f, v35 = analogReadMilliVolts(35) / 1000.0f;
   Serial.printf("PINS:D34=%.2fV(in~%.1fV) D35=%.2fV(in~%.1fV)\n", v34, v34 * DIVIDER_RATIO, v35, v35 * DIVIDER_RATIO);
+}
+
+// ---------- IRDIAG: is each IR OUT wire actually connected? ----------
+// A connected HW-201 drives its OUT pin, so pull-up and pull-down give the same reading.
+// An unconnected pin just follows the internal pull: HIGH with pull-up, LOW with pull-down.
+void irDiag() {
+  int pins[2] = {PIN_IR_OUTER, PIN_IR_INNER};
+  const char *names[2] = {"OUTER", "INNER"};
+  for (int k = 0; k < 2; k++) {
+    pinMode(pins[k], INPUT_PULLUP); delay(5); int up = digitalRead(pins[k]);
+    pinMode(pins[k], INPUT_PULLDOWN); delay(5); int down = digitalRead(pins[k]);
+    pinMode(pins[k], INPUT);
+    const char *v = (up && !down) ? "NOT CONNECTED (pin floats)" : (up ? "connected, clear (HIGH)" : "connected, BLOCKED (LOW)");
+    Serial.printf("IRDIAG:%s GPIO%d pullup=%d pulldown=%d => %s\n", names[k], pins[k], up, down, v);
+  }
 }
 
 // ---------- Buzzer ----------
@@ -151,6 +166,7 @@ void startTest(const String &name) {
   Serial.print("ACK:");
   Serial.println(name);
   if (name == "STOP") { stopAll(); Serial.println("TEST:STOP"); return; }
+  if (name == "IRDIAG") { stopAll(); irDiag(); return; }
   if (name == "PINS") { stopAll(); tPins = true; return; }
   if (name == "B1") { stopAll(); tB1 = true; return; }
   if (name == "BUZZ") { stopAll(); tBuzz = true; buzzCycleStart = millis(); return; }
@@ -174,8 +190,6 @@ void setup() {
   // Buzzer silent before anything else (active-LOW).
   digitalWrite(PIN_BUZZER, HIGH);
   pinMode(PIN_BUZZER, OUTPUT);
-  digitalWrite(PIN_OLD_BUZZER, HIGH);
-  pinMode(PIN_OLD_BUZZER, OUTPUT);
   pinMode(PIN_S1_TRIG, OUTPUT);
   pinMode(PIN_S2_TRIG, OUTPUT);
   digitalWrite(PIN_S1_TRIG, LOW);
