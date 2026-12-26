@@ -132,3 +132,8 @@
 - New HC-SR04 on S1 works; S2, IR idle, buzzer, servo all OK.
 - Found: ultrasonic fails while the servo is attached (5 V rail noise). Proven by unplugging the servo. Fix = detach-when-idle + skip US during gate moves (context.md §7), to be verified in Phase 7. No wiring change.
 - Pending: IR hand-wave confirmation after rewire.
+
+### 26 Dec 2026 — Pin map v2 (user decision)
+- The left header was too congested, so IR / buzzer / servo moved to the right header: IR_OUTER D19, IR_INNER D18, buzzer D22, servo D23. Ultrasonic stays on D32/D33/D34/D35. context.md §4.2, §4.6, §7 updated. Discrepancy with the original spec is intentional (user request).
+- bench-1.2 uses the new pins (still holds D25 HIGH temporarily so a not-yet-moved buzzer stays silent). Compiled; upload pending (COM3 absent, USB unplugged during rewire).
+- Pending: confirm right-header V = 5 V and S/G order, move the parts one at a time, regenerate the full_circuit diagram.

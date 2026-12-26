@@ -16,7 +16,7 @@
 
 #include <ESP32Servo.h>
 
-const char *FW_VERSION = "bench-1.1";
+const char *FW_VERSION = "bench-1.2";
 const unsigned long HEARTBEAT_MS = 2000;
 
 // Pin map (context.md Section 4.2). Do not change without asking.
@@ -24,10 +24,11 @@ const int PIN_S1_TRIG = 32;
 const int PIN_S1_ECHO = 34;  // via 1k / 2.2k divider, input-only
 const int PIN_S2_TRIG = 33;
 const int PIN_S2_ECHO = 35;  // via 1k / 2.2k divider, input-only
-const int PIN_IR_OUTER = 27;
-const int PIN_IR_INNER = 26;
-const int PIN_BUZZER = 25;   // active-LOW: HIGH = off
-const int PIN_SERVO = 13;
+const int PIN_IR_OUTER = 19;  // right header (pin map v2, 26 Dec 2026)
+const int PIN_IR_INNER = 18;
+const int PIN_BUZZER = 22;   // active-LOW: HIGH = off
+const int PIN_SERVO = 23;
+const int PIN_OLD_BUZZER = 25; // TEMP while rewiring: keeps a buzzer still on D25 silent
 
 const int ADC_PIN_B1 = 34;
 const float DIVIDER_RATIO = 3.2f / 2.2f;
@@ -173,6 +174,8 @@ void setup() {
   // Buzzer silent before anything else (active-LOW).
   digitalWrite(PIN_BUZZER, HIGH);
   pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_OLD_BUZZER, HIGH);
+  pinMode(PIN_OLD_BUZZER, OUTPUT);
   pinMode(PIN_S1_TRIG, OUTPUT);
   pinMode(PIN_S2_TRIG, OUTPUT);
   digitalWrite(PIN_S1_TRIG, LOW);

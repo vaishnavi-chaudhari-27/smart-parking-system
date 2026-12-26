@@ -89,7 +89,7 @@ Not in the photos / unverified: USB Type-C **data** cable (some are charge-only)
 - **Current status `[HUMAN]`:** photos suggest the cap is on **V + 3.3V** (wrong). The user must unplug USB, move it to 5V + V, and send a photo to confirm. Do not connect the sensors or servo until the rail check in Section 9 (B1) passes.
 - Do NOT bridge 5V to a V pin with a wire. The cap does that job.
 
-### 4.2 Pin map (all on the LEFT header of the shield)
+### 4.2 Pin map (v2, user decision 26 Dec 2026: ultrasonic on the LEFT header, IR / buzzer / servo moved to the RIGHT header to reduce wire congestion)
 
 | GPIO | Shield row | Function | Notes |
 |---|---|---|---|
@@ -97,12 +97,12 @@ Not in the photos / unverified: USB Type-C **data** cable (some are charge-only)
 | 34 | D34 | S1 ECHO | via 1k + 2.2k divider. Input-only pin (no pull-up). |
 | 33 | D33 | S2 TRIG | HC-SR04 Vcc to this row's V (5V), Gnd to this row's G |
 | 35 | D35 | S2 ECHO | via 1k + 2.2k divider. Input-only pin. |
-| 27 | D27 | IR_OUTER OUT | 4 cm before the barrier. VCC to 3.3V rail, GND to this row's G |
-| 26 | D26 | IR_INNER OUT | 4 cm after the barrier. VCC to 3.3V rail, GND to this row's G |
-| 25 | D25 | Buzzer I/O | VCC to 3.3V rail, GND to this row's G. Active-LOW |
-| 13 | D13 | Servo signal | Servo plug goes straight onto this row's S-V-G pins, **orange on S**, red on V, brown on G |
+| 19 | D19 (right) | IR_OUTER OUT | 4 cm before the barrier. VCC to 3.3V rail, GND to this row's G, V pin empty |
+| 18 | D18 (right) | IR_INNER OUT | 4 cm after the barrier. VCC to 3.3V rail, GND to this row's G, V pin empty |
+| 22 | D22 (right) | Buzzer I/O | VCC to 3.3V rail, GND to this row's G, V pin empty. Active-LOW |
+| 23 | D23 (right) | Servo signal | Servo plug goes straight onto this row's S-V-G pins, **orange on S**, red on V, brown on G |
 
-None of these are ESP32 strapping pins. Wi-Fi is not used, so ADC2 pins are fine for digital use.
+Right-header rows TX0, RX0 (USB serial) and the strapping pins D5, D2, D15 stay unused. D21 is left empty as a spacer. v1 map (before 26 Dec 2026) used D27 / D26 / D25 / D13 for these four. None of these are ESP32 strapping pins. Wi-Fi is not used, so ADC2 pins are fine for digital use.
 
 ### 4.3 Power rails
 
@@ -142,16 +142,16 @@ Rails: left red = 3.3V (three VCC wires: IR_OUTER, IR_INNER, buzzer, plus the fe
 | 10 | S2 Echo | Breadboard J5 | M-F |
 | 11 | Breadboard J6 | Shield D35 S pin | M-F |
 | 12 | Breadboard J7 | Shield D35 G pin | M-F |
-| 13-14 | IR_OUTER OUT / GND | Shield D27 row: S / G | F-F |
+| 13-14 | IR_OUTER OUT / GND | Shield D19 row (right): S / G | F-F |
 | 15 | IR_OUTER VCC | Breadboard 3.3V rail | M-F |
-| 16-17 | IR_INNER OUT / GND | Shield D26 row: S / G | F-F |
+| 16-17 | IR_INNER OUT / GND | Shield D18 row (right): S / G | F-F |
 | 18 | IR_INNER VCC | Breadboard 3.3V rail | M-F |
-| 19-20 | Buzzer I/O / GND | Shield D25 row: S / G | F-F |
+| 19-20 | Buzzer I/O / GND | Shield D22 row (right): S / G | F-F |
 | 21 | Buzzer VCC | Breadboard 3.3V rail | M-F |
 | 22 | Shield power block **3.3V pin** | Breadboard left red rail | M-F |
 | 23 | Shield VP row V pin | Breadboard right red rail (5V) | M-F |
 | 24 | Shield VP row G pin | Breadboard right blue rail (GND) | M-F |
-| - | Servo 3-pin plug | Shield D13 row S-V-G (orange on S) | direct |
+| - | Servo 3-pin plug | Shield D23 row (right) S-V-G (orange on S) | direct |
 | - | 470 uF capacitor | Right rails (stripe to GND) | direct |
 | - | USB Type-C data cable | ESP32 Type-C port only | - |
 
@@ -251,7 +251,7 @@ Requirements:
 - **Ultrasonic:** poll each sensor about every 250 ms, **staggered** (S1 and S2 about 125 ms apart) to avoid cross-talk. Trigger 10 us pulse, `pulseIn(echo, HIGH, 6000)` (timeout 6000 us, about 1 m). `distCm = duration * 0.0343 / 2`. Use a median of 3 readings, **hysteresis** (OCCUPIED when below 12 cm, FREE when above 14 cm) and require 3 consecutive agreeing readings before emitting an event. Thresholds are constants at the top of the file and will be calibrated on the real model.
 - **IR (HW-201):** `pinMode(pin, INPUT_PULLUP)`. LOW = object present. Debounce about 30 ms. Emit `EVT:IR`.
 - **Buzzer (active-LOW):** at the very start of `setup()` set the pin HIGH (off) **before** `pinMode(OUTPUT)` if possible, to avoid a boot chirp. LOW = on. Provide `buzzOn()`, `buzzOff()`, `beep(ms)` non-blocking.
-- **Servo:** `ESP32Servo`, GPIO 13, pulse range about 500-2400 us. 0 deg = closed, 90 deg = open. Move in small steps over about 400 ms (non-blocking) to reduce current spikes. Detach the servo when idle to avoid jitter and standby current.
+- **Servo:** `ESP32Servo`, GPIO 23, pulse range about 500-2400 us. 0 deg = closed, 90 deg = open. Move in small steps over about 400 ms (non-blocking) to reduce current spikes. Detach the servo when idle to avoid jitter and standby current.
 - **Gate state machine:** `CLOSED -> OPENING -> OPEN_WAIT_CAR -> CAR_TRANSIT -> CLEARING -> CLOSING -> CLOSED`.
   - On `CMD:GATE:OPEN`: open, emit `EVT:GATE:OPENED`, start a 10 s wait-for-car timer. If no IR activity before it ends: close and emit `EVT:GATE:TIMEOUT`.
   - **Direction:** OUTER then INNER = ENTRY. INNER then OUTER = EXIT.
