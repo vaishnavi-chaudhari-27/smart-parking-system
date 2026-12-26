@@ -1,0 +1,479 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='2300' height='1390' viewBox='0 0 2300 1390' font-family='Segoe UI, Arial, sans-serif'>
+<defs><marker id='ar' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#455a64'/></marker>
+<marker id='arw' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#fff'/></marker>
+<pattern id='grid' width='17' height='17' patternUnits='userSpaceOnUse'><path d='M17,0 L0,0 0,17' fill='none' stroke='#e3e7ec' stroke-width='1'/></pattern>
+<pattern id='hatch' width='8' height='8' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'><line x1='0' y1='0' x2='0' y2='8' stroke='#b0a090' stroke-width='3'/></pattern></defs>
+<rect x='0' y='0' width='2300' height='1390' rx='0' fill='#fff' stroke='none' />
+<text x='30' y='44' font-size='28' font-weight='700' fill='#111'>Smart Parking — model layout plan (thermocol board 60 × 45 cm, all jumpers 20 cm)</text>
+<text x='30' y='72' font-size='15' fill='#37474f'>Design rule: the ESP32 + shield + breadboard sit in a central CONTROL ROOM. The gate and both slot sensors are placed around it so every wire run is ≤ 15.4 cm (20 cm jumpers, ≥ 4.6 cm slack).</text>
+<rect x='30' y='90' width='1110' height='930' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
+<text x='46' y='118' font-size='19' font-weight='700' fill='#1d2a44'>1 · Plan view (top), scale 1 cm = 17 px   ·   front edge = audience / laptop side</text>
+<rect x='75' y='165' width='1020' height='765' rx='0' fill='url(#grid)' stroke='#90a4ae' stroke-width='3'/>
+<rect x='75' y='165' width='238' height='493' rx='0' fill='#cde8c4' stroke='none' />
+<rect x='330' y='165' width='357' height='229.5' rx='0' fill='#cde8c4' stroke='none' />
+<rect x='687' y='165' width='238' height='178.5' rx='0' fill='#cde8c4' stroke='none' />
+<rect x='925' y='165' width='170' height='144.5' rx='0' fill='#cde8c4' stroke='none' />
+<rect x='75' y='845' width='1020' height='85' rx='0' fill='#cde8c4' stroke='none' />
+<rect x='1078' y='309.5' width='17' height='535.5' rx='0' fill='#cde8c4' stroke='none' />
+<text x='109' y='216' font-size='13' fill='#2e7d32'>Landscape / garden</text>
+<text x='109' y='239.79999999999998' font-size='12' fill='#2e7d32'>(trees, signboard</text>
+<text x='109' y='260.20000000000005' font-size='12' fill='#2e7d32'>"SMART PARKING")</text>
+<text x='381' y='250' font-size='13' fill='#2e7d32'>Footpath + landscape strip (optional LED sign / lamp posts)</text>
+<rect x='75' y='709' width='1003' height='136' rx='0' fill='#3a3f47' stroke='none' />
+<rect x='925' y='309.5' width='153' height='399.5' rx='0' fill='#3a3f47' stroke='none' />
+<path d='M75,777 L313,777' fill='none' stroke='#fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='10 8'/>
+<path d='M483,777 L891,777' fill='none' stroke='#fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='10 8'/>
+<path d='M1001.5,675 L1001.5,352' fill='none' stroke='#fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='10 8'/>
+<rect x='75' y='698.8' width='255' height='10.199999999999994' rx='0' fill='#cfd4da' stroke='none' />
+<rect x='330' y='698.8' width='595' height='10.199999999999994' rx='0' fill='#cfd4da' stroke='none' />
+<rect x='75' y='845' width='1003' height='10.199999999999994' rx='0' fill='#111' stroke='none' />
+<text x='517' y='868.8' font-size='12' fill='#111'>south kerb: matte BLACK paper (so the IR sensors do not see it)</text>
+<path d='M183.5,739.5999999999999 L88.5,739.5999999999999' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' marker-end='url(#arw)'/>
+<path d='M88.5,817.8 L183.5,817.8' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' marker-end='url(#arw)'/>
+<text x='197.4' y='732.8' font-size='13' fill='#fff' font-weight='700'>OUT</text>
+<text x='197.4' y='824.5999999999999' font-size='13' fill='#fff' font-weight='700'>IN</text>
+<text x='585' y='756.5999999999999' font-size='13' fill='#fff'>two-way lane 8 cm (one gate for entry + exit)</text>
+<path d='M1001.5,687 L1001.5,572' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' marker-end='url(#arw)'/>
+<text x='1011.5' y='632' font-size='13' fill='#fff' transform='rotate(-90 1011.5 632)'>aisle 9 cm</text>
+<rect x='330' y='394.5' width='357' height='263.5' rx='0' fill='#e8eef8' stroke='#1f3b6e' stroke-width='3'/>
+<text x='340.2' y='416.6' font-size='14' font-weight='700' fill='#1f3b6e'>CONTROL ROOM (removable roof)</text>
+<text x='340.2' y='435.29999999999995' font-size='12' fill='#1f3b6e'>21 × 15.5 cm, walls 6 cm high</text>
+<rect x='415' y='496.5' width='102' height='144.5' rx='0' fill='#263238' stroke='#000' />
+<text x='425.20000000000005' y='515.2' font-size='13' fill='#fff' font-weight='700'>ESP32</text>
+<text x='425.20000000000005' y='532.2' font-size='12' fill='#cfd8dc'>+ shield</text>
+<text x='425.20000000000005' y='549.2' font-size='12' fill='#ffd54f'>rotated</text>
+<text x='425.20000000000005' y='564.5' font-size='12' fill='#ffd54f'>180°</text>
+<circle cx='421.79999999999995' cy='635.9' r='2.2' fill='#ffd54f' />
+<circle cx='510.20000000000005' cy='635.9' r='2.2' fill='#ffd54f' />
+<circle cx='421.79999999999995' cy='629.78' r='2.2' fill='#ffd54f' />
+<circle cx='510.20000000000005' cy='629.78' r='2.2' fill='#ffd54f' />
+<circle cx='421.79999999999995' cy='623.6600000000001' r='2.2' fill='#ffd54f' />
+<circle cx='510.20000000000005' cy='623.6600000000001' r='2.2' fill='#ffd54f' />
+<circle cx='421.79999999999995' cy='617.54' r='2.2' fill='#ffd54f' />
+<circle cx='510.20000000000005' cy='617.54' r='2.2' fill='#ffd54f' />
+<circle cx='421.79999999999995' cy='611.42' r='2.2' fill='#ffd54f' />
+<circle cx='510.20000000000005' cy='611.42' r='2.2' fill='#ffd54f' />
+<circle cx='421.79999999999995' cy='605.3' r='2.2' fill='#ffd54f' />
+<circle cx='510.20000000000005' cy='605.3' r='2.2' fill='#ffd54f' />
+<circle cx='421.79999999999995' cy='599.1800000000001' r='2.2' fill='#ffd54f' />
+<circle cx='510.20000000000005' cy='599.1800000000001' r='2.2' fill='#ffd54f' />
+<rect x='449' y='477.79999999999995' width='34' height='18.700000000000024' rx='0' fill='#90a4ae' stroke='none' />
+<text x='435.4' y='464.20000000000005' font-size='11' fill='#37474f'>USB-C → laptop</text>
+<rect x='542.5' y='499.9' width='93.5' height='141.10000000000002' rx='0' fill='#fffdf5' stroke='#bcae8f' />
+<circle cx='557.8' cy='630.8' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='630.8' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='630.8' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='630.8' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='630.8' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='630.8' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='623.66' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='623.66' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='623.66' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='623.66' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='623.66' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='623.66' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='616.52' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='616.52' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='616.52' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='616.52' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='616.52' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='616.52' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='609.3799999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='609.3799999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='609.3799999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='609.3799999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='609.3799999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='609.3799999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='602.24' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='602.24' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='602.24' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='602.24' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='602.24' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='602.24' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='595.0999999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='595.0999999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='595.0999999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='595.0999999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='595.0999999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='595.0999999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='587.96' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='587.96' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='587.96' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='587.96' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='587.96' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='587.96' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='580.8199999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='580.8199999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='580.8199999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='580.8199999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='580.8199999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='580.8199999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='573.6800000000001' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='573.6800000000001' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='573.6800000000001' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='573.6800000000001' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='573.6800000000001' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='573.6800000000001' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='566.54' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='566.54' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='566.54' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='566.54' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='566.54' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='566.54' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='559.4' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='559.4' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='559.4' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='559.4' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='559.4' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='559.4' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='552.26' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='552.26' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='552.26' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='552.26' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='552.26' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='552.26' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='545.12' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='545.12' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='545.12' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='545.12' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='545.12' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='545.12' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='537.98' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='537.98' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='537.98' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='537.98' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='537.98' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='537.98' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='530.8399999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='530.8399999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='530.8399999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='530.8399999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='530.8399999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='530.8399999999999' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='523.7' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='523.7' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='523.7' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='523.7' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='523.7' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='523.7' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='516.56' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='516.56' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='516.56' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='516.56' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='516.56' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='516.56' r='1.2' fill='#9e9e9e' />
+<circle cx='557.8' cy='509.41999999999996' r='1.2' fill='#9e9e9e' />
+<circle cx='570.55' cy='509.41999999999996' r='1.2' fill='#9e9e9e' />
+<circle cx='583.3' cy='509.41999999999996' r='1.2' fill='#9e9e9e' />
+<circle cx='596.05' cy='509.41999999999996' r='1.2' fill='#9e9e9e' />
+<circle cx='608.8' cy='509.41999999999996' r='1.2' fill='#9e9e9e' />
+<circle cx='621.55' cy='509.41999999999996' r='1.2' fill='#9e9e9e' />
+<path d='M547.6,637.6 L547.6,503.29999999999995' fill='none' stroke='#fb8c00' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' />
+<path d='M630.9000000000001,637.6 L630.9000000000001,503.29999999999995' fill='none' stroke='#e53935' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' />
+<text x='545.9' y='489.70000000000005' font-size='12' fill='#6d5d3b'>breadboard</text>
+<circle cx='651.3' cy='522' r='7' fill='#263238' />
+<text x='661.3' y='526' font-size='11'>C1</text>
+<rect x='534' y='647.8' width='51' height='15.300000000000036' rx='0' fill='#ef6c00' stroke='none' />
+<text x='590.1' y='659.7' font-size='11' fill='#e65100'>buzzer</text>
+<circle cx='466' cy='573' r='289' fill='none' stroke='#2e7d32' stroke-width='2' stroke-dasharray='6 6'/>
+<text x='192' y='363' font-size='12' fill='#2e7d32' font-weight='600'>17 cm reach (20 cm jumper − slack)</text>
+<rect x='345.3' y='661.4' width='37.40000000000002' height='37.40000000000002' rx='0' fill='#6a1b9a' stroke='none' />
+<text x='372.5' y='726' font-size='12' fill='#fff' font-weight='700'>SG90 servo</text>
+<path d='M364,698.8 L364,838.2' fill='none' stroke='#ffeb3b' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' />
+<path d='M364,698.8 L364,838.2' fill='none' stroke='#d32f2f' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='9 9'/>
+<text x='370.79999999999995' y='828' font-size='12' fill='#fff'>barrier arm 9 cm (ice-cream stick)</text>
+<rect x='270.5' y='675' width='51' height='23.800000000000004' rx='0' fill='#c62828' stroke='none' />
+<text x='268.8' y='666.5' font-size='12' fill='#c62828' font-weight='700'>IR OUTER</text>
+<path d='M296,700.5 L296,811' fill='none' stroke='#c62828' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='4 4'/>
+<rect x='406.5' y='675' width='51' height='23.800000000000004' rx='0' fill='#c62828' stroke='none' />
+<text x='404.79999999999995' y='666.5' font-size='12' fill='#c62828' font-weight='700'>IR INNER</text>
+<path d='M432,700.5 L432,811' fill='none' stroke='#c62828' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='4 4'/>
+<path d='M296,879 L364,879' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='330' y='874' font-size='12' fill='#263238' text-anchor='middle' font-weight='600'>4 cm</text>
+<path d='M364,879 L432,879' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='398' y='874' font-size='12' fill='#263238' text-anchor='middle' font-weight='600'>4 cm</text>
+<rect x='214.39999999999998' y='649.5' width='37.40000000000002' height='49.300000000000004' rx='0' fill='#fff' stroke='#37474f' />
+<text x='194' y='641' font-size='12' fill='#37474f' font-weight='700'>QR scan post</text>
+<rect x='129' y='588.5' width='28' height='20' rx='4' fill='#37474f' stroke='none' />
+<circle cx='147' cy='598.5' r='6' fill='#90caf9' />
+<text x='113' y='582.5' font-size='12' fill='#37474f' font-weight='700'>C270 camera on stand</text>
+<path d='M155,606.5 L233.10000000000002,666.5' fill='none' stroke='#37474f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='5 4' marker-end='url(#ar)'/>
+<rect x='687' y='352' width='238' height='306' rx='0' fill='#eef3e6' stroke='none' />
+<path d='M687,658 L925,658' fill='none' stroke='#8d6e63' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' />
+<path d='M687,352 L925,352' fill='none' stroke='#8d6e63' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' />
+<path d='M687,505 L891,505' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' />
+<path d='M687,394.5 L687,352' fill='none' stroke='#8d6e63' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' />
+<text x='772' y='549.2' font-size='18' font-weight='700' fill='#33691e'>SLOT 1</text>
+<text x='772' y='396.20000000000005' font-size='18' font-weight='700' fill='#33691e'>SLOT 2</text>
+<text x='775.4000000000001' y='617.2' font-size='12' fill='#33691e'>14 × 9 cm</text>
+<path d='M738,632.5 L738,530.5' fill='none' stroke='#795548' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' />
+<path d='M738,479.5 L738,377.5' fill='none' stroke='#795548' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' />
+<text x='704' y='644.4' font-size='11' fill='#5d4037'>wheel stop</text>
+<rect x='741.4000000000001' y='397.9' width='127.5' height='61.200000000000024' rx='0' fill='none' stroke='#1565c0' stroke-width='2' stroke-dasharray='5 4'/>
+<text x='819.5999999999999' y='481.20000000000005' font-size='11' fill='#1565c0'>toy car</text>
+<rect x='653' y='543.25' width='34' height='76.5' rx='0' fill='#1565c0' stroke='none' />
+<text x='693.8' y='523.7' font-size='12' fill='#0d47a1' font-weight='700'>US S1</text>
+<path d='M687,581.5 L908,522 L908,641 Z' fill='#1565c0' opacity='0.10'/>
+<rect x='653' y='390.25' width='34' height='76.5' rx='0' fill='#1565c0' stroke='none' />
+<text x='693.8' y='370.70000000000005' font-size='12' fill='#0d47a1' font-weight='700'>US S2</text>
+<path d='M687,428.5 L908,369 L908,488 Z' fill='#1565c0' opacity='0.10'/>
+<path d='M945.4000000000001,658 L945.4000000000001,505' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='939.4000000000001' y='585.5' font-size='12' fill='#263238' text-anchor='end' font-weight='600'>9</text>
+<path d='M687,328.20000000000005 L925,328.20000000000005' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='806' y='323.20000000000005' font-size='12' fill='#263238' text-anchor='middle' font-weight='600'>14 cm slot length</text>
+<path d='M75,957.2 L1095,957.2' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='585' y='952.2' font-size='12' fill='#263238' text-anchor='middle' font-weight='600'>60 cm</text>
+<path d='M54.6,930 L54.6,165' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='48.6' y='551.5' font-size='12' fill='#263238' text-anchor='end' font-weight='600'>45 cm</text>
+<path d='M54.6017,845 L54.6017,709' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='48.6017' y='781' font-size='12' fill='#263238' text-anchor='end' font-weight='600'></text>
+<path d='M377.6,868.8 L377.6,659.7' fill='none' stroke='#d81b60' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='14 6 3 6'/>
+<text x='367.4' y='889.2' font-size='15' font-weight='800' fill='#d81b60'>A</text>
+<text x='367.4' y='651.2' font-size='15' font-weight='800' fill='#d81b60'>A</text>
+<path d='M593.5,581.5 L959,581.5' fill='none' stroke='#d81b60' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='14 6 3 6'/>
+<text x='583.3' y='601.9' font-size='15' font-weight='800' fill='#d81b60'>B</text>
+<text x='948.8' y='573' font-size='15' font-weight='800' fill='#d81b60'>B</text>
+<rect x='75' y='980' width='16' height='16' rx='3' fill='#c62828' stroke='none' />
+<text x='97' y='993' font-size='12.5' fill='#333'>IR sensor HW-201</text>
+<rect x='223' y='980' width='16' height='16' rx='3' fill='#1565c0' stroke='none' />
+<text x='245' y='993' font-size='12.5' fill='#333'>Ultrasonic HC-SR04</text>
+<rect x='371' y='980' width='16' height='16' rx='3' fill='#6a1b9a' stroke='none' />
+<text x='393' y='993' font-size='12.5' fill='#333'>Servo SG90</text>
+<rect x='519' y='980' width='16' height='16' rx='3' fill='#ef6c00' stroke='none' />
+<text x='541' y='993' font-size='12.5' fill='#333'>Buzzer</text>
+<rect x='667' y='980' width='16' height='16' rx='3' fill='#263238' stroke='none' />
+<text x='689' y='993' font-size='12.5' fill='#333'>ESP32 + shield</text>
+<rect x='815' y='980' width='16' height='16' rx='3' fill='#bcae8f' stroke='none' />
+<text x='837' y='993' font-size='12.5' fill='#333'>Breadboard</text>
+<rect x='963' y='980' width='16' height='16' rx='3' fill='#d81b60' stroke='none' />
+<text x='985' y='993' font-size='12.5' fill='#333'>A–A / B–B = sections</text>
+<rect x='1160' y='90' width='540' height='410' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
+<text x='1176' y='118' font-size='19' font-weight='700' fill='#1d2a44'>2 · Section A–A — entry gate (looking along the road)</text>
+<text x='1180' y='136' font-size='12.5' fill='#333'>Servo lies on its side, shaft along the road: the arm swings UP to</text>
+<text x='1180' y='154' font-size='12.5' fill='#333'>open, like a real boom barrier. Closed, its tip rests on the far kerb.</text>
+<rect x='1194' y='440' width='336' height='12' rx='0' fill='#bdbdbd' stroke='none' />
+<text x='1194' y='470' font-size='12' fill='#555'>base 10–20 mm   ·   lane 8 cm between the kerbs</text>
+<rect x='1230' y='435.2' width='192' height='5.800000000000001' rx='0' fill='#3a3f47' stroke='none' />
+<rect x='1201.2' y='425.6' width='28.799999999999997' height='14.399999999999999' rx='0' fill='#111' stroke='none' />
+<text x='1196.4' y='419.6' font-size='11' fill='#111'>black kerb</text>
+<rect x='1422' y='425.6' width='76.80000000000001' height='14.399999999999999' rx='0' fill='#cfd4da' stroke='#999' />
+<rect x='1426.8' y='401.6' width='64.80000000000001' height='24' rx='0' fill='#a1887f' stroke='none' />
+<text x='1496.4' y='416' font-size='11' fill='#5d4037'>1 cm block</text>
+<rect x='1431.6' y='348.8' width='55.199999999999996' height='52.800000000000004' rx='0' fill='#6a1b9a' stroke='none' />
+<text x='1426.8' y='340.8' font-size='12.5' fill='#6a1b9a' font-weight='700'>SG90</text>
+<circle cx='1438.8' cy='377.6' r='5' fill='#fff' />
+<path d='M1438.8,377.6 L1215.6,377.6' fill='none' stroke='#ffeb3b' stroke-width='8' stroke-linecap='round' stroke-linejoin='round' />
+<path d='M1438.8,377.6 L1215.6,377.6' fill='none' stroke='#d32f2f' stroke-width='8' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='10 10'/>
+<text x='1196.4' y='363.6' font-size='12' fill='#b71c1c' font-weight='600'>CLOSED 0° (2.6 cm high)</text>
+<path d='M1438.8,377.6 L1438.8,185.60000000000002' fill='none' stroke='#d32f2f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='6 5'/>
+<text x='1446' y='209.60000000000002' font-size='12' fill='#b71c1c' font-weight='600'>OPEN (90°)</text>
+<text x='1446' y='224.60000000000002' font-size='11.5' fill='#b71c1c'>arm vertical</text>
+<rect x='1428' y='393.2' width='21.6' height='19.200000000000003' rx='2' fill='#c62828' stroke='none' />
+<path d='M1426.8,402.8 L1234.8,402.8' fill='none' stroke='#c62828' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='4 3'/>
+<text x='1194' y='488' font-size='11.5' fill='#c62828'>red dashes = IR beam at 1.5 cm (sensors 4 cm before / after the arm)</text>
+<text x='1180' y='255' font-size='12' fill='#333'>Car height ≈ 3 cm > 2.6 cm: the closed arm</text>
+<text x='1180' y='272' font-size='12' fill='#333'>really blocks the car.</text>
+<rect x='1720' y='90' width='550' height='410' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
+<text x='1736' y='118' font-size='19' font-weight='700' fill='#1d2a44'>3 · Section B–B — slot sensor (looking from the side)</text>
+<rect x='1734' y='420' width='528' height='14' rx='0' fill='#bdbdbd' stroke='none' />
+<rect x='1734' y='288' width='66' height='132' rx='0' fill='url(#hatch)' stroke='#6d4c41' />
+<text x='1734' y='281.4' font-size='12' fill='#5d4037' font-weight='600'>control-room wall</text>
+<rect x='1780.2' y='349.6' width='19.8' height='52.8' rx='0' fill='#1565c0' stroke='none' />
+<text x='1736.2' y='336.8' font-size='11.5' fill='#0d47a1' font-weight='700'>HC-SR04 inside,</text>
+<text x='1736.2' y='350.8' font-size='11.5' fill='#0d47a1'>eyes through 2 holes</text>
+<circle cx='1800' cy='376' r='6' fill='#90a4ae' />
+<path d='M1800,376 L2240,424.4 L2240,296.8 Z' fill='#1565c0' opacity='0.08'/>
+<rect x='1800' y='417.8' width='308' height='3.2' rx='0' fill='#9ccc65' stroke='none' />
+<text x='1910' y='446' font-size='12' fill='#33691e'>slot floor 14 cm</text>
+<rect x='1866' y='404.6' width='11' height='15.399999999999999' rx='0' fill='#795548' stroke='none' />
+<text x='1857.2' y='398.2' font-size='11' fill='#5d4037'>stop</text>
+<rect x='1879.2' y='354' width='165' height='57.2' rx='6' fill='#90caf9' stroke='#1565c0' />
+<circle cx='1901.2' cy='410.1' r='7' fill='#222' />
+<circle cx='2022.2' cy='410.1' r='7' fill='#222' />
+<path d='M1800,327.6 L1879.2,327.6' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='1804.4' y='319.6' font-size='12' font-weight='700'>≈ 3.5 cm</text>
+<path d='M1800,261.6 L2108,261.6' fill='none' stroke='#455a64' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='1894.6' y='253.60000000000002' font-size='12' font-weight='600'>14 cm slot, then 9 cm aisle</text>
+<path d='M1791.2,420 L1791.2,376' fill='none' stroke='#455a64' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round' marker-start='url(#ar)' marker-end='url(#ar)'/>
+<text x='1787.9' y='400.2' font-size='11.5' text-anchor='end' font-weight='700'>2 cm</text>
+<rect x='1740' y='128' width='510' height='70' rx='6' fill='#e8f5e9' stroke='#a5d6a7' />
+<text x='1752' y='148' font-size='13.5' fill='#1b5e20' font-weight='700'>Car parked → ≈ 3–4 cm  (&lt; 12 cm) → OCCUPIED</text>
+<text x='1752' y='168' font-size='13.5' fill='#1b5e20' font-weight='700'>Empty → back wall/aisle ≈ 23 cm or no echo (> 14 cm) → FREE</text>
+<text x='1752' y='188' font-size='12.5' fill='#2e7d32'>Works with the firmware as it is (thresholds 12 / 14 cm).</text>
+<rect x='1160' y='520' width='540' height='500' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
+<text x='1176' y='548' font-size='19' font-weight='700' fill='#1d2a44'>4 · Control room detail (top view)</text>
+<rect x='1190' y='565.075' width='480' height='300' rx='6' fill='#e8eef8' stroke='#1f3b6e' stroke-width='3'/>
+<text x='1199.144' y='582.49' font-size='12' fill='#37474f'>USB-C cable exits the back wall → laptop</text>
+<rect x='1304.3' y='681.175' width='137.16000000000008' height='164.47500000000002' rx='5' fill='#263238' stroke='#000' />
+<rect x='1354.592' y='679.175' width='40' height='14' rx='2' fill='#90a4ae' stroke='none' />
+<text x='1313.444' y='717.9399999999999' font-size='15' fill='#fff' font-weight='700'>ESP32</text>
+<text x='1313.444' y='737.29' font-size='12' fill='#cfd8dc'>on shield</text>
+<text x='1313.444' y='764.38' font-size='12' fill='#ffd54f'>turned 180°</text>
+<text x='1313.444' y='781.795' font-size='12' fill='#ffd54f'>EN end ↓</text>
+<circle cx='1310.015' cy='840.8125' r='3' fill='#ffd54f' />
+<circle cx='1435.745' cy='840.8125' r='3' fill='#ffd54f' />
+<circle cx='1310.015' cy='833.8125' r='3' fill='#ffd54f' />
+<circle cx='1435.745' cy='833.8125' r='3' fill='#ffd54f' />
+<circle cx='1310.015' cy='826.8125' r='3' fill='#ffd54f' />
+<circle cx='1435.745' cy='826.8125' r='3' fill='#ffd54f' />
+<circle cx='1310.015' cy='819.8125' r='3' fill='#ffd54f' />
+<circle cx='1435.745' cy='819.8125' r='3' fill='#ffd54f' />
+<circle cx='1310.015' cy='812.8125' r='3' fill='#ffd54f' />
+<circle cx='1435.745' cy='812.8125' r='3' fill='#ffd54f' />
+<circle cx='1310.015' cy='805.8125' r='3' fill='#ffd54f' />
+<circle cx='1435.745' cy='805.8125' r='3' fill='#ffd54f' />
+<circle cx='1310.015' cy='798.8125' r='3' fill='#ffd54f' />
+<circle cx='1435.745' cy='798.8125' r='3' fill='#ffd54f' />
+<text x='1425.458' y='695.175' font-size='11' fill='#ffcc80' font-weight='700'>R3</text>
+<rect x='1475.75' y='685.045' width='125.73000000000002' height='160.60500000000002' rx='5' fill='#fffdf5' stroke='#bcae8f' />
+<path d='M1482.608,690.85 L1482.608,839.845' fill='none' stroke='#fb8c00' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' />
+<path d='M1594.622,690.85 L1594.622,839.845' fill='none' stroke='#e53935' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' />
+<text x='1489.466' y='702.46' font-size='11' fill='#e65100' font-weight='700'>3.3 V</text>
+<text x='1555.76' y='702.46' font-size='11' fill='#c62828' font-weight='700'>5 V</text>
+<text x='1489.466' y='801.145' font-size='11' fill='#555'>dividers</text>
+<text x='1489.466' y='814.6899999999999' font-size='11' fill='#555'>5/10/15</text>
+<text x='1475.75' y='679.045' font-size='11.5' fill='#6d5d3b' font-weight='600'>breadboard (long side front→back)</text>
+<circle cx='1622.054' cy='710.2' r='7' fill='#263238' />
+<text x='1606.0520000000001' y='700.2' font-size='11'>C1</text>
+<rect x='1624.34' y='734.3875' width='45.72000000000003' height='87.07499999999993' rx='0' fill='#1565c0' stroke='none' />
+<rect x='1624.34' y='567.01' width='45.72000000000003' height='80.30250000000001' rx='0' fill='#1565c0' stroke='none' />
+<text x='1626.626' y='781.925' font-size='13' fill='#fff' font-weight='700'>S1</text>
+<text x='1626.626' y='607.775' font-size='13' fill='#fff' font-weight='700'>S2</text>
+<rect x='1464.32' y='861' width='68.58000000000015' height='12' rx='0' fill='#ef6c00' stroke='none' />
+<text x='1539.758' y='873' font-size='11' fill='#e65100'>buzzer (hole in the front wall)</text>
+<text x='1196' y='768.25' font-size='12' fill='#6a1b9a' font-weight='700'>RIGHT header</text>
+<text x='1196' y='784.25' font-size='11.5' fill='#6a1b9a'>D23 servo</text>
+<text x='1196' y='799.25' font-size='11.5' fill='#6a1b9a'>D22 buzzer</text>
+<text x='1196' y='814.25' font-size='11.5' fill='#6a1b9a'>D19/D18 IR</text>
+<text x='1196' y='829.25' font-size='11.5' fill='#6a1b9a'>→ faces the gate</text>
+<text x='1180' y='898' font-size='12.5' fill='#0d47a1' font-weight='700'>LEFT header (east side, facing the slots): D34 D35 D32 D33 → S1, S2, dividers.</text>
+<text x='1180' y='919' font-size='12.5' fill='#333' >Why turn the shield 180°? Each header then faces the parts it feeds, and</text>
+<text x='1180' y='940' font-size='12.5' fill='#333' >the used rows (next to the EN end) sit at the south end, nearest the gate</text>
+<text x='1180' y='961' font-size='12.5' fill='#333' >and the breadboard. Pin map v2 does NOT change: only the board turns round.</text>
+<text x='1180' y='982' font-size='12.5' fill='#333' >Fix shield + breadboard with double-sided tape; the roof lifts off for the viva.</text>
+<rect x='1720' y='520' width='550' height='500' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
+<text x='1736' y='548' font-size='19' font-weight='700' fill='#1d2a44'>5 · Wire-run check (straight distance, 20 cm jumpers)</text>
+<rect x='1735' y='560' width='520' height='28' rx='5' fill='#1f3b6e' stroke='none' />
+<text x='1743' y='579' font-size='13' font-weight='700' fill='#fff'>From</text>
+<text x='1943' y='579' font-size='13' font-weight='700' fill='#fff'>To</text>
+<text x='2133' y='579' font-size='13' font-weight='700' fill='#fff'>cm</text>
+<text x='2203' y='579' font-size='13' font-weight='700' fill='#fff'>OK?</text>
+<rect x='1735' y='588' width='520' height='27' rx='0' fill='#f1f4f8' stroke='none' />
+<text x='1743' y='606' font-size='12'>IR OUTER OUT/GND</text>
+<text x='1943' y='606' font-size='12'>D19 S/G (right hdr)</text>
+<text x='2133' y='606' font-size='12.5' font-weight='700' fill='#222'>8.4</text>
+<text x='2207' y='606' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='615' width='520' height='27' rx='0' fill='#fff' stroke='none' />
+<text x='1743' y='633' font-size='12'>IR OUTER VCC</text>
+<text x='1943' y='633' font-size='12'>3.3 V rail (breadboard)</text>
+<text x='2133' y='633' font-size='12.5' font-weight='700' fill='#e65100'>15.4</text>
+<text x='2207' y='633' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='642' width='520' height='27' rx='0' fill='#f1f4f8' stroke='none' />
+<text x='1743' y='660' font-size='12'>IR INNER OUT/GND</text>
+<text x='1943' y='660' font-size='12'>D18 S/G</text>
+<text x='2133' y='660' font-size='12.5' font-weight='700' fill='#222'>4.3</text>
+<text x='2207' y='660' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='669' width='520' height='27' rx='0' fill='#fff' stroke='none' />
+<text x='1743' y='687' font-size='12'>IR INNER VCC</text>
+<text x='1943' y='687' font-size='12'>3.3 V rail</text>
+<text x='2133' y='687' font-size='12.5' font-weight='700' fill='#222'>7.8</text>
+<text x='2207' y='687' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='696' width='520' height='27' rx='0' fill='#f1f4f8' stroke='none' />
+<text x='1743' y='714' font-size='12'>Buzzer I/O, GND, VCC</text>
+<text x='1943' y='714' font-size='12'>D22 S/G + 3.3 V rail</text>
+<text x='2133' y='714' font-size='12.5' font-weight='700' fill='#222'>8.2</text>
+<text x='2207' y='714' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='723' width='520' height='27' rx='0' fill='#fff' stroke='none' />
+<text x='1743' y='741' font-size='12'>Servo plug (own 25 cm lead)</text>
+<text x='1943' y='741' font-size='12'>D23 S/V/G</text>
+<text x='2133' y='741' font-size='12.5' font-weight='700' fill='#222'>4.4</text>
+<text x='2207' y='741' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='750' width='520' height='27' rx='0' fill='#f1f4f8' stroke='none' />
+<text x='1743' y='768' font-size='12'>US S1 Vcc/Trig/Gnd</text>
+<text x='1943' y='768' font-size='12'>D32 V/S/G (left hdr)</text>
+<text x='2133' y='768' font-size='12.5' font-weight='700' fill='#222'>9.6</text>
+<text x='2207' y='768' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='777' width='520' height='27' rx='0' fill='#fff' stroke='none' />
+<text x='1743' y='795' font-size='12'>US S1 Echo</text>
+<text x='1943' y='795' font-size='12'>breadboard row 5 (a–e)</text>
+<text x='2133' y='795' font-size='12.5' font-weight='700' fill='#222'>4.7</text>
+<text x='2207' y='795' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='804' width='520' height='27' rx='0' fill='#f1f4f8' stroke='none' />
+<text x='1743' y='822' font-size='12'>US S2 Vcc/Trig/Gnd</text>
+<text x='1943' y='822' font-size='12'>D33 V/S/G</text>
+<text x='2133' y='822' font-size='12.5' font-weight='700' fill='#e65100'>14.2</text>
+<text x='2207' y='822' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='831' width='520' height='27' rx='0' fill='#fff' stroke='none' />
+<text x='1743' y='849' font-size='12'>US S2 Echo</text>
+<text x='1943' y='849' font-size='12'>breadboard f5</text>
+<text x='2133' y='849' font-size='12.5' font-weight='700' fill='#222'>12.7</text>
+<text x='2207' y='849' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='858' width='520' height='27' rx='0' fill='#f1f4f8' stroke='none' />
+<text x='1743' y='876' font-size='12'>Divider rows 10/15 → D34, D35</text>
+<text x='1943' y='876' font-size='12'>left header S/G</text>
+<text x='2133' y='876' font-size='12.5' font-weight='700' fill='#222'>6.0</text>
+<text x='2207' y='876' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='885' width='520' height='27' rx='0' fill='#fff' stroke='none' />
+<text x='1743' y='903' font-size='12'>VP V/G → 5 V / GND rails</text>
+<text x='1943' y='903' font-size='12'>breadboard</text>
+<text x='2133' y='903' font-size='12.5' font-weight='700' fill='#222'>3.0</text>
+<text x='2207' y='903' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<rect x='1735' y='912' width='520' height='27' rx='0' fill='#f1f4f8' stroke='none' />
+<text x='1743' y='930' font-size='12'>Power block R3 → 3.3 V rail</text>
+<text x='1943' y='930' font-size='12'>breadboard</text>
+<text x='2133' y='930' font-size='12.5' font-weight='700' fill='#222'>3.2</text>
+<text x='2207' y='930' font-size='15' font-weight='800' fill='#2e7d32'>✓</text>
+<text x='1735' y='961' font-size='13' font-weight='700' fill='#2e7d32'>Longest run 15.4 cm → every 20 cm jumper fits with ≥ 4.6 cm slack</text>
+<text x='1735' y='979' font-size='12.5' fill='#333'>for going up/down walls. Orange = keep this route direct (no detours).</text>
+<text x='1735' y='997' font-size='12.5' fill='#333'>Run wires through 1 cm holes in the control-room walls,</text>
+<text x='1735' y='1014' font-size='12.5' fill='#333'>never across the road or under the barrier arm.</text>
+<rect x='30' y='1040' width='2240' height='330' rx='10' fill='#f7f8fa' stroke='#c9ced6' />
+<text x='46' y='1068' font-size='19' font-weight='700' fill='#1d2a44'>6 · Build sheet — materials, steps, calibration</text>
+<text x='55' y='1095' font-size='16' font-weight='700' fill='#1f3b6e'>Materials</text>
+<text x='55' y='1122' font-size='13.5' fill='#222'>• Thermocol sheet 60 × 45 cm, 15–20 mm thick (base)</text>
+<text x='55' y='1143' font-size='13.5' fill='#222'>• 3–5 mm thermocol or mount board for walls (control room, slot walls)</text>
+<text x='55' y='1164' font-size='13.5' fill='#222'>• Black chart paper (road), white paint/tape (lane marks)</text>
+<text x='55' y='1185' font-size='13.5' fill='#222'>• Green paper / grass sheet, small trees (landscape)</text>
+<text x='55' y='1206' font-size='13.5' fill='#222'>• 2 ice-cream sticks (barrier arm, glue to the servo horn)</text>
+<text x='55' y='1227' font-size='13.5' fill='#222'>• 1 cm wooden/thermocol block (servo stand), toothpicks</text>
+<text x='55' y='1248' font-size='13.5' fill='#222'>• Hot glue, double-sided foam tape, pins, zip ties</text>
+<text x='55' y='1269' font-size='13.5' fill='#222'>• Toy car(s) up to 8 × 4 × 4 cm (1:64 die-cast). Light colour</text>
+<text x='55' y='1290' font-size='13.5' fill='#222'>  or a WHITE sticker on the sides helps the IR sensors.</text>
+<text x='55' y='1311' font-size='13.5' fill='#222'>• Removable roof for the control room (shows the electronics)</text>
+<text x='620' y='1095' font-size='16' font-weight='700' fill='#1f3b6e'>Build steps (in this order)</text>
+<text x='620' y='1122' font-size='13.5' fill='#222'>1. Draw the grid on the base: front lane y 5–13 cm, aisle x 50–59 cm.</text>
+<text x='620' y='1143' font-size='13.5' fill='#222'>2. Mark and stick the control room walls (x 15–36, y 16–31.5).</text>
+<text x='620' y='1164' font-size='13.5' fill='#222'>3. Cut two 16 mm holes per ultrasonic sensor in the control-room</text>
+<text x='620' y='1185' font-size='13.5' fill='#222'>   EAST wall, centred 2 cm above the floor, at y = 20.5 and 29.5 cm.</text>
+<text x='620' y='1206' font-size='13.5' fill='#222'>4. Fix shield (EN pointing to the road) + breadboard inside with tape.</text>
+<text x='620' y='1227' font-size='13.5' fill='#222'>5. Glue the servo block at x = 17 on the road-side kerb; servo on its</text>
+<text x='620' y='1248' font-size='13.5' fill='#222'>   side, arm across the lane; arm end touches the far kerb when closed.</text>
+<text x='620' y='1269' font-size='13.5' fill='#222'>6. Fix IR OUTER at x = 13 and IR INNER at x = 21 on the kerb,</text>
+<text x='620' y='1290' font-size='13.5' fill='#222'>   eyes 1.5 cm high, pointing across the lane at the black kerb.</text>
+<text x='620' y='1311' font-size='13.5' fill='#222'>7. Slot walls + wheel stops 3 cm from the sensor wall.</text>
+<text x='620' y='1332' font-size='13.5' fill='#222'>8. Wire one module at a time (USB unplugged), per full_circuit.png.</text>
+<text x='620' y='1353' font-size='13.5' fill='#222'>9. Landscape, signboard, QR scan post and the camera stand last.</text>
+<text x='1220' y='1095' font-size='16' font-weight='700' fill='#1f3b6e'>Calibration (with the bench commands / Phase 8)</text>
+<text x='1220' y='1122' font-size='13.5' fill='#222'>• IR pots: obstacle LED ON only when the car is in front, OFF when</text>
+<text x='1220' y='1143' font-size='13.5' fill='#222'>  the lane is empty (the black far kerb must not trigger it).</text>
+<text x='1220' y='1164' font-size='13.5' fill='#222'>• Each slot: empty → FREE, car on the stop → OCCUPIED (≈ 3–4 cm).</text>
+<text x='1220' y='1185' font-size='13.5' fill='#222'>  If the empty slot reads &lt; 14 cm, check nothing sits in the beam.</text>
+<text x='1220' y='1206' font-size='13.5' fill='#222'>• Gate: arm closed rests on the far kerb, open = vertical;</text>
+<text x='1220' y='1227' font-size='13.5' fill='#222'>  the car must pass under nothing when open.</text>
+<text x='1220' y='1248' font-size='13.5' fill='#222'>• Camera: QR held 15–25 cm from the C270 at the scan post,</text>
+<text x='1220' y='1269' font-size='13.5' fill='#222'>  good light, no glare.</text>
+<text x='1220' y='1290' font-size='13.5' fill='#222'>• Then run the 3 Phase 8 tests: 3 clean runs, replayed QR, offline.</text>
+<text x='1760' y='1095' font-size='16' font-weight='700' fill='#1f3b6e'>Design notes for the viva</text>
+<text x='1760' y='1122' font-size='13.5' fill='#222'>• Central control room = shortest wiring, neat</text>
+<text x='1760' y='1143' font-size='13.5' fill='#222'>  model, electronics protected and visible.</text>
+<text x='1760' y='1164' font-size='13.5' fill='#222'>• One gate serves entry AND exit: the order of</text>
+<text x='1760' y='1185' font-size='13.5' fill='#222'>  IR OUTER/INNER gives the direction.</text>
+<text x='1760' y='1206' font-size='13.5' fill='#222'>• Sensors 4 cm either side of the arm: the gate</text>
+<text x='1760' y='1227' font-size='13.5' fill='#222'>  closes only 1.2 s after the car fully clears.</text>
+<text x='1760' y='1248' font-size='13.5' fill='#222'>• Ultrasonic sensors face the car nose (2 cm</text>
+<text x='1760' y='1269' font-size='13.5' fill='#222'>  high) instead of hanging overhead: a 3 cm toy</text>
+<text x='1760' y='1290' font-size='13.5' fill='#222'>  car under a 15 cm overhead sensor would read</text>
+<text x='1760' y='1311' font-size='13.5' fill='#222'>  12 cm, right at the threshold. Nose-on gives</text>
+<text x='1760' y='1332' font-size='13.5' fill='#222'>  a clear 3 cm vs 23 cm difference.</text>
+<text x='1760' y='1353' font-size='13.5' fill='#222'>  (Change from context.md §4.7, confirm first.)</text>
+</svg>
