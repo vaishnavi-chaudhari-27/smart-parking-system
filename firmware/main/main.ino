@@ -13,14 +13,14 @@
 // the 10 µs trigger + pulseIn (max ECHO_TIMEOUT_US), the one-off servo homing
 // in setup(), and CMD:TEST:ALL (about 2 s, typed by a human).
 
-#include <ESP32Servo.h>
 #include "types.h"  // structs/enums live here so the Arduino prototype generator sees them
 
-const char *FW_VERSION = "main-1.1";
+const char *FW_VERSION = "main-1.3";
 
 // One clock reading per loop() pass, used everywhere. Mixing this with a later
 // millis() call can make "now - start" wrap around to a huge number.
 unsigned long nowMs = 0;
+unsigned long loopCount = 0, loopMaxUs = 0, loopPrevUs = 0;  // STATUS diagnostics
 
 // ---------------- pins (context.md 4.2, map v2) ----------------
 const int PIN_S1_TRIG = 32;
@@ -46,8 +46,10 @@ const unsigned long IR_DEBOUNCE_MS = 30;
 
 const int SERVO_CLOSED_DEG = 0;
 const int SERVO_OPEN_DEG = 90;
-const int SERVO_STEP_DEG = 2;
-const unsigned long SERVO_STEP_MS = 9;         // 90° in ~400 ms
+// Each duty update waits for the 20 ms PWM frame (measured ~40 ms per write),
+// so use few, larger steps: 10 × 9° ≈ 400 ms for 0 -> 90.
+const int SERVO_STEP_DEG = 9;
+const unsigned long SERVO_STEP_MS = 40;
 const unsigned long SERVO_SETTLE_MS = 200;     // hold before detaching
 
 const unsigned long GATE_WAIT_CAR_MS = 10000;  // open but no car -> TIMEOUT
@@ -67,7 +69,20 @@ void buzzOff() { buzzHeld = false; beepUntil = 0; buzzApply(); }
 void beep(unsigned long ms) { beepUntil = millis() + ms; buzzApply(); }  // compared signed in buzzApply
 
 // ---------------- servo (stepped, detached when idle) ----------------
-Servo gate;
+// Driven straight from the ESP32's LEDC PWM hardware (set up once in setup()).
+// "Released" = no pulses: the SG90 goes limp, draws no holding current and makes
+// no noise for the HC-SR04s. (ESP32Servo's attach/detach was replaced in main-1.2:
+// after about a dozen gate cycles attach() stopped working and the gate stuck open.)
+const int SERVO_MIN_US = 500, SERVO_MAX_US = 2400;
+const int PWM_BITS = 14;                         // 50 Hz, 20 ms period
+bool servoPowered = false;
+void servoPulse(int deg) {
+  long us = SERVO_MIN_US + (long)deg * (SERVO_MAX_US - SERVO_MIN_US) / 180;
+  ledcWrite(PIN_SERVO, us * ((1 << PWM_BITS) - 1) / 20000);
+  servoPowered = true;
+}
+void servoRelease() { ledcWrite(PIN_SERVO, 0); servoPowered = false; }
+
 int servoPos = SERVO_CLOSED_DEG, servoTarget = SERVO_CLOSED_DEG;
 unsigned long servoLastStep = 0, servoReachedAt = 0;
 bool servoMoving = false;
@@ -75,16 +90,13 @@ unsigned long usQuietUntil = 0;   // ultrasonic readings ignored until this time
 
 void servoMoveTo(int deg) {
   servoTarget = deg;
-  if (!gate.attached()) {
-    gate.attach(PIN_SERVO, 500, 2400);
-    gate.write(servoPos);
-  }
+  if (!servoPowered) servoPulse(servoPos);
   servoMoving = true;
 }
 bool servoAt(int deg) { return !servoMoving && servoPos == deg; }
 
 void servoLoop(unsigned long now) {
-  if (!gate.attached()) return;
+  if (!servoPowered) return;
   usQuietUntil = now + US_QUIET_AFTER_SERVO_MS;
   if (servoMoving) {
     if (now - servoLastStep < SERVO_STEP_MS) return;
@@ -92,9 +104,9 @@ void servoLoop(unsigned long now) {
     if (servoPos == servoTarget) { servoMoving = false; servoReachedAt = now; return; }
     int d = servoTarget - servoPos;
     servoPos += (abs(d) <= SERVO_STEP_DEG) ? d : (d > 0 ? SERVO_STEP_DEG : -SERVO_STEP_DEG);
-    gate.write(servoPos);
+    servoPulse(servoPos);
   } else if (now - servoReachedAt >= SERVO_SETTLE_MS) {
-    gate.detach();
+    servoRelease();
   }
 }
 
@@ -159,7 +171,7 @@ void slotSample(Slot &s) {
 
 unsigned long usCycleStart = 0; bool s2Due = false;
 void usLoop(unsigned long now) {
-  if (gate.attached() || (long)(usQuietUntil - now) > 0) return;  // servo noise: skip
+  if (servoPowered || (long)(usQuietUntil - now) > 0) return;  // servo noise: skip
   if (now - usCycleStart >= US_PERIOD_MS) { usCycleStart = now; s2Due = true; slotSample(slots[0]); }
   else if (s2Due && now - usCycleStart >= US_STAGGER_MS) { s2Due = false; slotSample(slots[1]); }
 }
@@ -259,11 +271,10 @@ void selfTest() {
   digitalWrite(PIN_BUZZER, LOW); delay(150); buzzApply();
   Serial.println("TEST:BUZZER:PASS:beeped 150 ms (listen)");
   if (gs == CLOSED && laneClear()) {
-    gate.attach(PIN_SERVO, 500, 2400);
-    for (int d = 0; d <= 30; d += 2) { gate.write(d); delay(10); }
+    for (int d = 0; d <= 30; d += 2) { servoPulse(d); delay(10); }
     delay(150);
-    for (int d = 30; d >= 0; d -= 2) { gate.write(d); delay(10); }
-    delay(200); gate.detach(); servoPos = 0;
+    for (int d = 30; d >= 0; d -= 2) { servoPulse(d); delay(10); }
+    delay(200); servoRelease(); servoPos = 0;
     Serial.println("TEST:SERVO:PASS:moved 0-30-0 (watch)");
   } else {
     Serial.printf("TEST:SERVO:FAIL:skipped, gate=%s lane=%s\n", GATE_NAMES[gs], laneClear() ? "clear" : "blocked");
@@ -298,9 +309,10 @@ void handleCommand(String cmd) {
   }
   else if (cmd == "TEST:ALL") selfTest();
   else if (cmd == "STATUS") {  // debug helper for a serial terminal (not used by the bridge)
-    Serial.printf("INFO:gate=%s host=%s IR=%d/%d slots=%d/%d servo=%d\n", GATE_NAMES[gs],
+    Serial.printf("INFO:gate=%s host=%s IR=%d/%d slots=%d/%d servo=%d%s\n", GATE_NAMES[gs],
                   hostOffline ? "OFFLINE" : "online", irs[0].stable, irs[1].stable,
-                  slots[0].state, slots[1].state, servoPos);
+                  slots[0].state, slots[1].state, servoPos, servoMoving ? " moving" : "");
+    Serial.printf("INFO:loops=%lu maxLoopUs=%lu uptimeMs=%lu\n", loopCount, loopMaxUs, nowMs); loopMaxUs = 0;
   }
   else Serial.println("EVT:ERR:UNKNOWN_CMD");
 }
@@ -337,10 +349,10 @@ void setup() {
   Serial.printf("EVT:BOOT:%s\n", FW_VERSION);
 
   // Home the gate to closed (the servo position is unknown after power-up).
-  gate.attach(PIN_SERVO, 500, 2400);
-  gate.write(SERVO_CLOSED_DEG);
+  ledcAttach(PIN_SERVO, 50, PWM_BITS);
+  servoPulse(SERVO_CLOSED_DEG);
   delay(500);
-  gate.detach();
+  servoRelease();
   servoPos = servoTarget = SERVO_CLOSED_DEG;
   Serial.println("EVT:GATE:CLOSED");
 
@@ -352,6 +364,7 @@ void setup() {
 
 void loop() {
   unsigned long now = nowMs = millis();
+  { unsigned long u = micros(); if (loopPrevUs && u - loopPrevUs > loopMaxUs) loopMaxUs = u - loopPrevUs; loopPrevUs = u; loopCount++; }
   serialLoop();
   irLoop(now);
   servoLoop(now);
