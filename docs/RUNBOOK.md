@@ -182,7 +182,7 @@ bridge\venv\Scripts\python.exe bridge\bridge.py --server https://<vps-ip>    # a
 bridge\venv\Scripts\python.exe bridge\bridge.py --help
 ```
 
-Settings live in `bridge\.env` (copy of `bridge\.env.example`): `SERVER_URL`, `GATEWAY_TOKEN` (must equal the server's), `SERIAL_PORT` (empty = auto-detect), `CAMERA_INDEX`, `SCAN_DEBOUNCE_SEC`, `SNAPSHOT_DIR`. Every scan saves a JPEG in `bridge\snapshots\` (newest 200 kept, git-ignored).
+Settings live in `bridge\.env` (copy of `bridge\.env.example`): `SERVER_URL`, `GATEWAY_TOKEN` (must equal the server's), `SERIAL_PORT` (empty = auto-detect), `CAMERA_INDEX`, `SCAN_DEBOUNCE_SEC`, `SNAPSHOT_DIR`. Every scan saves a JPEG in `bridge\snapshots\` (newest 20 kept, older ones deleted automatically; git-ignored).
 
 Healthy start looks like:
 ```

@@ -5,7 +5,7 @@
     MockCamera     feeds saved QR images (--mock-camera <file|folder>) on a timer
     QrDecoder      pyzbar if it loads, otherwise OpenCV's built-in QR detector
     ScanDebouncer  the same QR is sent at most once per SCAN_DEBOUNCE_SEC
-    SnapshotSaver  keeps a JPEG of every scan in SNAPSHOT_DIR (newest 200)
+    SnapshotSaver  keeps a JPEG of every scan in SNAPSHOT_DIR (newest 20)
 """
 import logging
 import os
@@ -273,10 +273,9 @@ class ScanDebouncer:
 
 
 class SnapshotSaver:
-    def __init__(self, folder, keep=200):
+    def __init__(self, folder, keep=20):
         self.folder = Path(folder)
         self.keep = keep
-        self._saves = 0
 
     def save_later(self, frame, label):
         """Save in a background thread, so a slow disk never delays the scan."""
@@ -291,10 +290,7 @@ class SnapshotSaver:
             safe = "".join(c for c in label if c.isalnum())[:24] or "scan"
             path = self.folder / f"{time.strftime('%Y%m%d-%H%M%S')}_{safe}.jpg"
             write_image(path, frame)
-            self._saves += 1
-            # Listing 200 files is slow on OneDrive folders, so prune every keep/10 saves (20 for 200).
-            if self._saves % max(1, self.keep // 10) == 0:
-                self._prune()
+            self._prune()  # only `keep` (20) files, so checking after every save is cheap
             return path
         except Exception as exc:
             log.warning("snapshot not saved: %s", exc)
