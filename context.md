@@ -159,7 +159,7 @@ Total: about 12 F-F and 12 M-F jumpers. The 1k and 2.2k resistors and the capaci
 
 ### 4.7 Physical placement on the model
 
-- Ultrasonic sensors mount **overhead, about 15 cm above the road**, pointing down at each slot. Distance below **12 cm** = a toy car is present.
+- Ultrasonic sensors mount in the **slot's back wall, facing the car nose**, transducers about 2 cm above the slot floor (user decision 26 Dec 2026, replaces the original "15 cm overhead"; a 3 cm toy car under a 15 cm overhead sensor would read 12 cm, right at the threshold). Parked car about 3-4 cm (< 12 cm = OCCUPIED, use a wheel stop about 3 cm from the sensor); empty slot reads the far wall/aisle or no echo (> 14 cm = FREE). Firmware thresholds unchanged.
 - IR_OUTER **4 cm before** the barrier, IR_INNER **4 cm after** the barrier, side-mounted, pointing across the lane at car-body height. Tune the blue pot until OUT goes LOW only when a car is in front of it. Shield each sensor from the other and from ambient light with black tape tubes. Use a light-coloured car or a white sticker on the car side.
 - Webcam on the laptop side facing the QR holder at the gate.
 

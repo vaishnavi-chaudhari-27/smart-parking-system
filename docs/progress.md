@@ -157,3 +157,7 @@
 - Kiosk "not asking for the key" is by design (key remembered per device until the lock button). No code changed.
 - Still to do: 3 clean runs in a row without DB edits, offline behaviour (bridge/ESP32 unplugged → kiosk OFFLINE, gate stays closed), replayed-QR rejection, then [GATE].
 - Paused 26 Dec 2026: the user will run the 3 remaining acceptance tests (3 clean runs, replayed QR, offline) after mounting everything on the actual model board. Server and bridge stopped.
+
+### 26 Dec 2026 — Model layout
+- `docs/wiring/model_layout.png` made as a suggested plan. The user will design the physical model themselves.
+- User decision: ultrasonic sensors face the car from the slot wall (~2 cm high, wheel stop ~3 cm), recorded in context.md §4.7. Firmware thresholds (12 / 14 cm) unchanged.
