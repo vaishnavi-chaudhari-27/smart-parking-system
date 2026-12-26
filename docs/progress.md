@@ -142,3 +142,9 @@
 - All parts verified on the new pins: US S1/S2, IR OUTER (D19) / INNER (D18), buzzer (D22), servo (D23). bench-1.4 adds IRDIAG and drops the temporary D25 hold.
 - Known item carried into Phase 7: ultrasonic must be ignored while the servo is attached (5 V noise); detach when idle.
 - Next: [GATE] user confirmation → Phase 7 production firmware.
+
+### 26 Dec 2026 — Phase 7 production firmware (main-1.3) — awaiting [GATE]
+- `firmware/main/main.ino` + `types.h` per context.md §6/§7: slots (median of 3, 12/14 cm hysteresis, 3 confirms, 250 ms staggered polling, readings skipped while the servo is powered), debounced IR, gate state machine (CLOSED→OPENING→OPEN_WAIT_CAR→CAR_TRANSIT→CLEARING→CLOSING, plus HOLD_OPEN safety re-open), buzzer, 15 s host watchdog, CMD:TEST:ALL, CMD:STATUS debug.
+- Design fix during review: a car already covering a sensor when OPEN arrives counts as the first sensor crossed (otherwise an entry waiting at OUTER would be read as an exit).
+- Bugs found by bench tests and fixed: (1) mixed clock readings caused false HOST_TIMEOUT and could fire gate timers early → one `nowMs` per loop (main-1.1); (2) ESP32Servo attach failed after ~12 cycles, which stuck the gate in HOLD_OPEN → direct LEDC PWM (main-1.2); (3) each LEDC duty write takes ~40 ms → 10 × 9° steps, 0.4 s moves (main-1.3).
+- Bench results: watchdog ✅, buzzer/self-test ✅, no-car TIMEOUT ✅, ENTRY ✅, EXIT ✅ (1.2 s close after clear), safety re-open ✅ (main-1.1), 15-cycle stress ✅ (main-1.2), 0.4 s moves ✅, slot OCCUPIED/FREE for both sensors ✅ (main-1.3).

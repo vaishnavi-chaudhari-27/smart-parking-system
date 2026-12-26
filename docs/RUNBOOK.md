@@ -238,6 +238,19 @@ arduino-cli monitor -p COM5 -c baudrate=115200           # Ctrl+C to exit
 
 If the upload says "Failed to connect", hold the **BOOT** button on the ESP32 while it prints `Connecting...`, then release.
 
+Test the production firmware by hand in the monitor (type a line, Enter). The bridge normally sends these; without `CMD:PING` every few seconds the ESP32 reports `EVT:ERR:HOST_TIMEOUT` after 15 s and refuses `GATE:OPEN` until the next ping.
+
+```text
+CMD:PING            keep the host watchdog happy (send again within 15 s)
+CMD:STATUS          INFO: gate state, host online/offline, IR, slots, servo, loop timing
+CMD:GATE:OPEN       open; closes 1.2 s after a car crosses, or after 10 s with no car
+CMD:GATE:CLOSE      close now (refused with EVT:ERR:LANE_BLOCKED if an IR sees something)
+CMD:BUZZ:BEEP:300   one 300 ms beep   (CMD:BUZZ:ON / CMD:BUZZ:OFF)
+CMD:TEST:ALL        self-test: TEST:<part>:PASS|FAIL lines
+```
+
+Bench firmware (all parts, pin map v2): `arduino-cli upload -p COM5 --fqbn esp32:esp32:esp32 firmware\bench_test`, then type `IR`, `US`, `BUZZ`, `SERVO`, `ALL`, `IRDIAG`, `PINS`, `STOP`.
+
 ## 6. Viva-day startup order _(filled in at Phase 8-10)_
 
 1. Laptop on internet (phone hotspot as backup).
