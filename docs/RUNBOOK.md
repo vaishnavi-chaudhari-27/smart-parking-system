@@ -170,6 +170,7 @@ The bridge connects the ESP32 (USB serial) and the webcam (QR) to the server. Ru
 bridge\venv\Scripts\python.exe bridge\bridge.py                  # real ESP32 (COM port auto-detected) + real webcam
 bridge\venv\Scripts\python.exe bridge\bridge.py --show           # same, plus a local camera window (not needed: the kiosk shows the camera)
 bridge\venv\Scripts\python.exe bridge\bridge.py --no-camera      # ESP32 only
+bridge\venv\Scripts\python.exe bridge\bridge.py --camera-index 0  # use the laptop's built-in camera instead of the C270 (index 1)
 bridge\venv\Scripts\python.exe bridge\bridge.py --server https://<vps-ip>    # against the VPS (or set SERVER_URL in bridge\.env)
 bridge\venv\Scripts\python.exe bridge\bridge.py --help
 ```

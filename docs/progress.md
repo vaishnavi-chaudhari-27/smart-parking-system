@@ -148,3 +148,11 @@
 - Design fix during review: a car already covering a sensor when OPEN arrives counts as the first sensor crossed (otherwise an entry waiting at OUTER would be read as an exit).
 - Bugs found by bench tests and fixed: (1) mixed clock readings caused false HOST_TIMEOUT and could fire gate timers early → one `nowMs` per loop (main-1.1); (2) ESP32Servo attach failed after ~12 cycles, which stuck the gate in HOLD_OPEN → direct LEDC PWM (main-1.2); (3) each LEDC duty write takes ~40 ms → 10 × 9° steps, 0.4 s moves (main-1.3).
 - Bench results: watchdog ✅, buzzer/self-test ✅, no-car TIMEOUT ✅, ENTRY ✅, EXIT ✅ (1.2 s close after clear), safety re-open ✅ (main-1.1), 15-cycle stress ✅ (main-1.2), 0.4 s moves ✅, slot OCCUPIED/FREE for both sensors ✅ (main-1.3).
+
+### 26 Dec 2026 — Phase 8 local integration (in progress)
+- Running: `npm run dev` (server on parking_dev + client) and the bridge with the real ESP32 (main-1.x) and the laptop camera (`--camera-index 0`; the C270 was not plugged in).
+- Real-hardware story runs: entry (QR → ENTRY in 230–320 ms → gate opens, OUTER→INNER, ENTRY_DONE, closes 1.2 s after clear), exit (EXIT in 170–510 ms, INNER→OUTER, EXIT_DONE), booking COMPLETED, wrong-slot buzzer ON/OFF follows the S1 sensor, right slot silent, both slots back to AVAILABLE.
+- User asked for a DB reset (`npm run seed -- --reset`: 5 bookings, 154 events deleted) after a glitch; server restarted.
+- Bug found by the user: a slot stayed OCCUPIED after the car left. Cause: the firmware skipped no-echo readings, so FREE was never sent when nothing was within 1 m. Fixed in main-1.4 (no echo = empty reading); verified FREE:100.0 events.
+- Kiosk "not asking for the key" is by design (key remembered per device until the lock button). No code changed.
+- Still to do: 3 clean runs in a row without DB edits, offline behaviour (bridge/ESP32 unplugged → kiosk OFFLINE, gate stays closed), replayed-QR rejection, then [GATE].
