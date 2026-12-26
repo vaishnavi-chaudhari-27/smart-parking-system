@@ -1,6 +1,6 @@
 // Booking form: pick a time window, then a slot that is free for it, then details, then pay.
 // Paying creates the booking (there is no unpaid state). Rules: docs/booking_rules.md.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { DriverLayout, Spinner } from '../../components/ui.jsx';
 import { Icon } from '../../components/Icon.jsx';
@@ -10,6 +10,15 @@ import { rememberBooking } from '../../lib/myBookings.js';
 import { formatINR, formatTime, dayLabel, minutesLabel, overlaps } from '../../lib/format.js';
 
 const MIN = 60 * 1000;
+const RETRY_DELAYS_MS = [1000, 2000, 3000, 4000]; // ~10 s of retries covers a server restart
+
+// crypto.randomUUID needs https; getRandomValues also works on plain http (phone on the LAN).
+function newRequestId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// The reply never arrived (no connection, or the dev proxy lost the server): the booking may or may not exist.
+const replyLost = (err) => err.status === 0 || (err.status >= 500 && !err.code);
 const DAY = 24 * 60 * MIN;
 const IST_OFFSET = 330 * MIN; // Asia/Kolkata is UTC+5:30 all year (no daylight saving)
 const dayStart = (ms) => Math.floor((ms + IST_OFFSET) / DAY) * DAY - IST_OFFSET;
@@ -79,6 +88,10 @@ export default function Book() {
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
+  const [retrying, setRetrying] = useState(false);
+  // Request id of an attempt whose reply was lost. Reused on the next press, so the server
+  // returns that booking if it was saved, instead of charging twice.
+  const lostRequestId = useRef(null);
 
   const days = useMemo(() => {
     const list = [];
@@ -130,19 +143,37 @@ export default function Book() {
     setErrors(v);
     if (Object.keys(v).length || startAt == null) return;
     setSubmitting(true);
+    const requestId = lostRequestId.current || newRequestId();
+    const body = { ...form, startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString(), requestId };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     try {
-      await new Promise((r) => setTimeout(r, 900)); // a short "processing payment" moment, like a real gateway
-      const booking = await api('/bookings', {
-        method: 'POST',
-        body: { ...form, startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString() },
-      });
+      await wait(900); // a short "processing payment" moment, like a real gateway
+      let booking;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          booking = await api('/bookings', { method: 'POST', body });
+          break;
+        } catch (err) {
+          if (!replyLost(err) || attempt >= RETRY_DELAYS_MS.length) throw err;
+          setRetrying(true); // same requestId, so a retry can never create a second booking
+          await wait(RETRY_DELAYS_MS[attempt]);
+        }
+      }
+      lostRequestId.current = null;
       rememberBooking(booking);
       navigate(`/booking/${booking.id}`);
     } catch (err) {
-      setErrors(err.fields || {});
-      setServerError(err.message);
+      if (replyLost(err)) {
+        lostRequestId.current = requestId;
+        setServerError('The connection to the server dropped, so your booking could not be confirmed. Press the button again when you are back online: you will not be charged twice.');
+      } else {
+        lostRequestId.current = null;
+        setErrors(err.fields || {});
+        setServerError(err.message);
+      }
     } finally {
       setSubmitting(false);
+      setRetrying(false);
     }
   }
 
@@ -273,7 +304,7 @@ export default function Book() {
         )}
 
         <button className="btn btn-success btn-lg btn-block" type="submit" disabled={submitting || startAt == null}>
-          {submitting ? <><Spinner /> Processing payment…</> : <>Pay {formatINR(price)} and book</>}
+          {submitting ? <><Spinner /> {retrying ? 'Reconnecting to the server…' : 'Processing payment…'}</> : <>Pay {formatINR(price)} and book</>}
         </button>
         <p className="muted" style={{ fontSize: 12.5, textAlign: 'center' }}>
           Demo payment, no real money is charged. Cancel before the start time for a full refund.

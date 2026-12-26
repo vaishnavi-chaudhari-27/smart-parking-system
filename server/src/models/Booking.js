@@ -36,11 +36,16 @@ const bookingSchema = new mongoose.Schema(
     extraAmount: { type: Number, default: 0 },
     refundAmount: { type: Number, default: 0 },
     cancelledAt: { type: Date, default: null },
+
+    // Random id the booking page sends with "Pay and book". If the reply is lost (network blip,
+    // server restart) the page re-sends the same id and gets this booking back, not a second one.
+    requestId: { type: String, default: undefined },
   },
   { timestamps: true }
 );
 
 // Overlap checks look up the active bookings of one slot.
 bookingSchema.index({ slot: 1, status: 1, startAt: 1 });
+bookingSchema.index({ requestId: 1 }, { unique: true, partialFilterExpression: { requestId: { $type: 'string' } } });
 
 export const Booking = mongoose.model('Booking', bookingSchema);

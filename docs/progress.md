@@ -168,3 +168,9 @@
 - Tiles are white cards; slot tiles keep green/amber/red/magenta tones; activity tags use the same pastel badges as the admin pages. The camera video area stays dark (it shows the picture), with a coloured frame. Start/key overlay is now a white card.
 - The admin top-bar chips keep their dark style (kiosk chip overrides are scoped under `.kiosk`).
 - Checked: screenshots of all 7 banner states + camera + key screen (static mock using the real CSS); `vite build` OK.
+
+### 27 Dec 2026 — Lost booking reply fixed
+- User report: "Pay and book" showed an error, but the slot became Taken. Server log: the booking was saved and paid, then `node --watch` restarted the server (no file had actually changed; OneDrive is the likely trigger) before the reply was sent, so the browser got ECONNRESET.
+- Fix: the booking page sends a random `requestId` with each booking and retries for ~10 s if the reply is lost (button shows "Reconnecting to the server…"). The server returns the existing booking for a `requestId` it has already seen (unique index on `Booking.requestId`), so a retry can never book or charge twice. If all retries fail, the page asks the user to press again; the same id is reused.
+- Demo runs now use `cd server; npm start` (no auto-restart) + `cd client; npm run dev` (RUNBOOK §2).
+- Checked: server tests 92/92 (new test: same requestId returns the same booking). Browser test against a throwaway server on parking_test: first reply dropped after the server saved it → page retried with the same id → landed on the booking; 1 booking in the DB.

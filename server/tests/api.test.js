@@ -58,6 +58,17 @@ describe('public API', () => {
     expect(got.body.qrToken).toBe(created.body.qrToken);
   });
 
+  it('re-sending the same requestId returns the same booking instead of a second one', async () => {
+    const body = bookingInput({ slot: 2, ...win(8, 60), requestId: 'retry-test-0001' });
+    const first = await request(app).post('/api/bookings').send(body);
+    expect(first.status).toBe(201);
+    const again = await request(app).post('/api/bookings').send(body);
+    expect(again.status).toBe(201);
+    expect(again.body.id).toBe(first.body.id);
+    const other = await request(app).post('/api/bookings').send({ ...body, ...win(11, 60), requestId: 'retry-test-0002' });
+    expect(other.body.id).not.toBe(first.body.id);
+  });
+
   it('cancel refunds a future booking', async () => {
     const created = await request(app).post('/api/bookings').send(bookingInput(win(4, 60)));
     const res = await request(app).post(`/api/bookings/${created.body.id}/cancel`);

@@ -48,6 +48,13 @@ Other root shortcuts: `npm run build` (client build), `npm start` (build + serve
 
 Separately, if you prefer two terminals: `cd server; npm run dev` and `cd client; npm run dev`.
 
+**Demo / hardware runs: use the server WITHOUT auto-restart.** `npm run dev` restarts the server whenever Windows (or OneDrive syncing this folder) reports a file change, even when nothing really changed. A restart in the middle of a booking drops the reply (seen on 26 Dec 2026). The booking page now retries safely, but for demos start the two parts like this (two terminals):
+
+```powershell
+cd server; npm start          # terminal 1: server, no auto-restart (restart it yourself after code changes)
+cd client; npm run dev        # terminal 2: web pages on http://localhost:5173
+```
+
 Check it works:
 
 ```powershell

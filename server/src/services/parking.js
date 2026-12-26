@@ -263,6 +263,12 @@ function assertObjectId(id) {
 // Pay + book in one step: the booking only exists once it is paid (payment is simulated).
 export function createBooking(body) {
   return serialized(async () => {
+    // Same request sent again (the first reply was lost): return the booking it already made.
+    const requestId = typeof body?.requestId === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(body.requestId) ? body.requestId : undefined;
+    if (requestId) {
+      const existing = await Booking.findOne({ requestId });
+      if (existing) return bookingView(existing);
+    }
     const now = clock.now();
     const input = validateBookingInput(body, config, now);
     const clash = await findConflict(input.slot, input.startAt, input.endAt, now.getTime());
@@ -287,6 +293,7 @@ export function createBooking(body) {
       payMethod: input.payMethod,
       paidAt: now,
       qrNonce: newNonce(),
+      requestId,
     });
     const id = String(booking._id);
     await logEvent('api', 'BOOKING_CREATED', {
