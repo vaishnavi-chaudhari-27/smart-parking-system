@@ -127,3 +127,8 @@
 - Full circuit wired. Results: IR ✅, US S2 ✅, buzzer idle-silent ✅. **US S1 sensor faulty** (proved by a sensor swap). The user will replace it later; for now we continue with one ultrasonic sensor.
 - bench-1.1 adds a `PINS` command (voltages at both divider midpoints).
 - Pending: BUZZ beep confirmation, SERVO test, D32 wiring check with a new HC-SR04.
+
+### 26 Dec 2026 — Rewire, new S1, all parts individually verified
+- New HC-SR04 on S1 works; S2, IR idle, buzzer, servo all OK.
+- Found: ultrasonic fails while the servo is attached (5 V rail noise). Proven by unplugging the servo. Fix = detach-when-idle + skip US during gate moves (context.md §7), to be verified in Phase 7. No wiring change.
+- Pending: IR hand-wave confirmation after rewire.

@@ -75,3 +75,13 @@ Matches the silkscreen. Note: GND and "probe not touching" both read 0, so the l
   - The good sensor stays on S2. The D32 wires (Trig/Vcc/Gnd) are still untested with a known-good sensor. To do when the replacement arrives.
 - Lesson: never apply 5 V directly to row 10, the divider midpoint, because that puts 5 V on GPIO34. Briefly happened during diagnosis (~seconds); D34 still reads normally afterwards.
 - **Buzzer:** silent at idle ✅ (BUZZ beep test pending user confirmation).
+
+## Rewire + replacement S1 (26 Dec 2026)
+
+- User rewired the whole build from `full_circuit.png` and fitted a new HC-SR04 as S1.
+- After reset: IR OUTER/INNER idle = 0 ✅; **US S1 (new) 35–51 cm ✅** (this also proves the D32 Trig/Vcc/Gnd wiring); US S2 60–270 cm ✅; echo pins idle 0 V ✅.
+- ALL test: servo swept 0↔90 with no reboot ✅, buzzer beeped ✅, but **both US read −1 for as long as the servo was attached** (moving or holding). They recovered immediately after STOP (servo detached).
+- Isolation test: servo plug removed from D13, same ALL test (PWM still generated) → US read ~17 cm normally. **So the cause is electrical: the attached servo's current pulses on the shared 5 V rail disturb the HC-SR04s.** It is not a software fault.
+- Fix (already in context.md §7, no wiring change): production firmware detaches the servo when idle (moves take ~400 ms) and ignores ultrasonic readings while the gate is moving. To be verified in Phase 7. A separate servo supply (§14) only if that fails, and only after discussing it with the user.
+- Minor: S2 gave occasional −1 among good readings while both sensors faced the same object at 17 cm (probably crosstalk). Production firmware should use median/majority filtering.
+- Earlier "stuck after servo" episode (14 Dec) is explained by the same effect.
