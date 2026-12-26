@@ -15,7 +15,7 @@
 
 #include "types.h"  // structs/enums live here so the Arduino prototype generator sees them
 
-const char *FW_VERSION = "main-1.3";
+const char *FW_VERSION = "main-1.4";
 
 // One clock reading per loop() pass, used everywhere. Mixing this with a later
 // millis() call can make "now - start" wrap around to a huge number.
@@ -36,7 +36,8 @@ const int PIN_SERVO = 23;
 const float OCCUPIED_BELOW_CM = 12.0;   // median distance below this -> car present
 const float FREE_ABOVE_CM = 14.0;       // above this -> slot empty (12..14 = hysteresis band)
 const int SLOT_CONFIRM_READS = 3;       // consecutive agreeing readings before an event
-const unsigned long ECHO_TIMEOUT_US = 6000;    // ~1 m; no echo -> reading skipped
+const unsigned long ECHO_TIMEOUT_US = 6000;    // ~1 m
+const float NO_ECHO_CM = 100.0;  // no echo within ~1 m = nothing close = counts as an EMPTY reading
 const unsigned long US_PERIOD_MS = 250;        // each sensor polled every 250 ms...
 const unsigned long US_STAGGER_MS = 125;       // ...S2 fires 125 ms after S1 (no cross-talk)
 const int US_TIMEOUTS_FOR_ERR = 20;            // ~5 s of no echo -> EVT:ERR:SENSOR_TIMEOUT:n
@@ -149,13 +150,17 @@ float median3(float a, float b, float c) {
 void slotSample(Slot &s) {
   float cm = readCm(s.trig, s.echo);
   if (cm < 0) {
+    // A car under the sensor always echoes, so silence means the slot is empty.
+    // (main-1.3 skipped these readings, so a slot could stay OCCUPIED after the car left.)
+    // A single missed echo cannot free a slot: median of 3 + 3 agreeing readings.
     if (++s.timeouts >= US_TIMEOUTS_FOR_ERR && !s.errSent) {
-      Serial.printf("EVT:ERR:SENSOR_TIMEOUT:%d\n", s.n);
+      Serial.printf("EVT:ERR:SENSOR_TIMEOUT:%d\n", s.n);  // informational: floor not seen
       s.errSent = true;
     }
-    return;  // no echo: skip, never counts as FREE or OCCUPIED
+    cm = NO_ECHO_CM;
+  } else {
+    s.timeouts = 0; s.errSent = false;
   }
-  s.timeouts = 0; s.errSent = false;
   s.hist[0] = s.hist[1]; s.hist[1] = s.hist[2]; s.hist[2] = cm;
   if (s.histCount < 3) { s.histCount++; if (s.histCount < 3) return; }
   float m = median3(s.hist[0], s.hist[1], s.hist[2]);
