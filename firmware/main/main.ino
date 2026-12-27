@@ -15,7 +15,7 @@
 
 #include "types.h"  // structs/enums live here so the Arduino prototype generator sees them
 
-const char *FW_VERSION = "main-1.4";
+const char *FW_VERSION = "main-1.5";
 
 // One clock reading per loop() pass, used everywhere. Mixing this with a later
 // millis() call can make "now - start" wrap around to a huge number.
@@ -45,10 +45,13 @@ const unsigned long US_QUIET_AFTER_SERVO_MS = 200; // servo current upsets the H
 
 const unsigned long IR_DEBOUNCE_MS = 30;
 
-const int SERVO_CLOSED_DEG = 0;
-const int SERVO_OPEN_DEG = 90;
+// main-1.5: the arm opens the other way (towards the road, away from the ESP32).
+// Closed is mid-range (90) so there is room to swing either way; the arm is re-seated on the
+// shaft pointing up at 90. To swing the old way again: OPEN 180 (no re-seat needed).
+const int SERVO_CLOSED_DEG = 90;
+const int SERVO_OPEN_DEG = 0;
 // Each duty update waits for the 20 ms PWM frame (measured ~40 ms per write),
-// so use few, larger steps: 10 × 9° ≈ 400 ms for 0 -> 90.
+// so use few, larger steps: 10 × 9° ≈ 400 ms for a 90° move.
 const int SERVO_STEP_DEG = 9;
 const unsigned long SERVO_STEP_MS = 40;
 const unsigned long SERVO_SETTLE_MS = 200;     // hold before detaching
@@ -276,11 +279,13 @@ void selfTest() {
   digitalWrite(PIN_BUZZER, LOW); delay(150); buzzApply();
   Serial.println("TEST:BUZZER:PASS:beeped 150 ms (listen)");
   if (gs == CLOSED && laneClear()) {
-    for (int d = 0; d <= 30; d += 2) { servoPulse(d); delay(10); }
+    // Wiggle 30° from CLOSED towards OPEN and back (works for either swing direction).
+    const int dir = SERVO_OPEN_DEG > SERVO_CLOSED_DEG ? 1 : -1;
+    for (int k = 0; k <= 30; k += 2) { servoPulse(SERVO_CLOSED_DEG + dir * k); delay(10); }
     delay(150);
-    for (int d = 30; d >= 0; d -= 2) { servoPulse(d); delay(10); }
-    delay(200); servoRelease(); servoPos = 0;
-    Serial.println("TEST:SERVO:PASS:moved 0-30-0 (watch)");
+    for (int k = 30; k >= 0; k -= 2) { servoPulse(SERVO_CLOSED_DEG + dir * k); delay(10); }
+    delay(200); servoRelease(); servoPos = SERVO_CLOSED_DEG;
+    Serial.println("TEST:SERVO:PASS:moved 30 deg towards open and back (watch)");
   } else {
     Serial.printf("TEST:SERVO:FAIL:skipped, gate=%s lane=%s\n", GATE_NAMES[gs], laneClear() ? "clear" : "blocked");
   }
