@@ -15,7 +15,7 @@
 
 #include "types.h"  // structs/enums live here so the Arduino prototype generator sees them
 
-const char *FW_VERSION = "main-1.6";
+const char *FW_VERSION = "main-1.7";
 
 // One clock reading per loop() pass, used everywhere. Mixing this with a later
 // millis() call can make "now - start" wrap around to a huge number.
@@ -45,9 +45,9 @@ const unsigned long US_QUIET_AFTER_SERVO_MS = 200; // servo current upsets the H
 
 const unsigned long IR_DEBOUNCE_MS = 30;
 
-// main-1.6: closed = 90 (arm horizontal across the road), open = 180 (arm swings UP).
-// Closed is mid-range so the arm can swing either way; 0 would swing it downward.
-const int SERVO_CLOSED_DEG = 90;
+// main-1.7: closed = 85 (arm horizontal across the road; 85 not 90 to level the arm on the model),
+// open = 180 (arm swings UP). Closed is near mid-range; smaller angles swing the arm downward.
+const int SERVO_CLOSED_DEG = 85;
 const int SERVO_OPEN_DEG = 180;
 // Each duty update waits for the 20 ms PWM frame (measured ~40 ms per write),
 // so use few, larger steps: 10 × 9° ≈ 400 ms for a 90° move.
