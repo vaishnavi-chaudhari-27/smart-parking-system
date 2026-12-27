@@ -174,3 +174,13 @@
 - Fix: the booking page sends a random `requestId` with each booking and retries for ~10 s if the reply is lost (button shows "Reconnecting to the server…"). The server returns the existing booking for a `requestId` it has already seen (unique index on `Booking.requestId`), so a retry can never book or charge twice. If all retries fail, the page asks the user to press again; the same id is reused.
 - Demo runs now use `cd server; npm start` (no auto-restart) + `cd client; npm run dev` (RUNBOOK §2).
 - Checked: server tests 92/92 (new test: same requestId returns the same booking). Browser test against a throwaway server on parking_test: first reply dropped after the server saved it → page retried with the same id → landed on the booking; 1 booking in the DB.
+
+### 27 Dec 2026 — Phase 9 live on the VPS + gate/camera tuning
+- Deployed by the user with PM2 (docs/DEPLOYMENT.md): http://188.245.114.184:4100 (port 4100; other projects on the VPS). Uses the same `parking_dev` Atlas database as the laptop. Checked from outside: health OK, pages 200, Socket.io OK, admin without key 401.
+- Bridge now runs against the VPS from `bridge\.env` (`SERVER_URL`, `CAMERA_INDEX=1` = C270).
+- Gate arm direction (user request): firmware main-1.5 → 1.7. Final: closed 85° (arm level across the road), open 180° (arm swings up). Self-test wiggle follows the configured direction.
+- New tool `bridge/tools/ir_gate_test.py` (gate opens when either IR sees the car; ESP32 closes after it passes). Entry, exit and 10 s timeout verified.
+- Snapshots: keep newest 20 (was 200).
+- Camera over the VPS: preview capped at ~3 fps (one frame in flight, 175 ms link) → up to 4 frames in flight; preview 800 px q75 (~10 fps). Raw C270 frames measured bright (141/255) and 30 fps; QR is read from the full frame. Kiosk camera vignette removed.
+- Live run on the VPS: QR → ENTRY in 886 ms, gate ENTRY_DONE; QR → EXIT in 773 ms, gate EXIT_DONE. User: "everything is perfect now".
+- Still to record for the Phase 8/9 gate: 3 clean runs in a row, replayed-QR rejection, offline test.
