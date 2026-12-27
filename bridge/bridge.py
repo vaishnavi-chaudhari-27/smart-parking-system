@@ -77,9 +77,10 @@ class Bridge:
         self.last_result = ""  # shown in the preview window
         self._last_connect_error = None
         # Live preview for the kiosk: sent only while a kiosk is open (server says so with gw:stream),
-        # at most stream_fps frames/s, and the next frame only after the server confirmed the last one.
+        # at most stream_fps frames/s, and at most stream_inflight frames not yet confirmed by the server
+        # (a far-away VPS takes ~0.2-0.3 s to confirm; waiting for each one capped the preview at ~3 fps).
         self.stream_on = False
-        self._frame_in_flight = 0.0
+        self._frames_in_flight = []  # send times of frames the server has not confirmed yet
         self._last_frame_sent = 0.0
         self._scan_sent_at = {}  # booking id -> time the scan was sent (to log how long the server took)
         self._offline_events = deque(maxlen=OFFLINE_QUEUE_MAX)  # (time, event) not delivered yet
@@ -291,18 +292,23 @@ class Bridge:
         # 0.85: the camera loop ticks every ~33 ms, so an exact 66.7 ms wait would round up to 100 ms (10 fps).
         if now - self._last_frame_sent < 0.85 / self.args.stream_fps:
             return
-        if self._frame_in_flight and now - self._frame_in_flight < 2.0:
-            return  # previous frame not confirmed yet: skip this one (slow network)
-        payload = preview_frame(frame, detections, width=self.args.stream_width)
+        self._frames_in_flight = [t for t in self._frames_in_flight if now - t < 2.0]  # forget lost ones
+        if len(self._frames_in_flight) >= self.args.stream_inflight:
+            return  # too many frames not confirmed yet: skip this one (slow network)
+        payload = preview_frame(frame, detections, width=self.args.stream_width, quality=self.args.stream_quality)
         if payload is None:
             return
-        self._last_frame_sent = self._frame_in_flight = now
+        self._last_frame_sent = now
+        self._frames_in_flight.append(now)
 
-        def done(*_):
-            self._frame_in_flight = 0.0
+        def done(*_, sent=now):  # runs on the Socket.io thread
+            try:
+                self._frames_in_flight.remove(sent)
+            except ValueError:
+                pass  # already forgotten (older than 2 s)
 
         if not self._emit("gw:frame", payload, callback=done):
-            self._frame_in_flight = 0.0
+            done()
 
     # ---------------- console (mock helpers) ----------------
     def _console_loop(self):
@@ -360,8 +366,12 @@ def parse_args(argv=None):
     p.add_argument("--show", action="store_true", help="also show a local camera window (the kiosk shows the camera anyway)")
     p.add_argument("--stream-fps", type=float, default=float(env("KIOSK_STREAM_FPS", "15") or 0), metavar="N",
                    help="camera preview frames per second sent to the kiosk (0 = off, default 15)")
-    p.add_argument("--stream-width", type=int, default=int(env("KIOSK_STREAM_WIDTH", "960") or 960), metavar="PX",
-                   help="width of the kiosk preview in pixels (default 960)")
+    p.add_argument("--stream-width", type=int, default=int(env("KIOSK_STREAM_WIDTH", "640") or 640), metavar="PX",
+                   help="width of the kiosk preview in pixels (default 640)")
+    p.add_argument("--stream-quality", type=int, default=int(env("KIOSK_STREAM_QUALITY", "60") or 60), metavar="Q",
+                   help="JPEG quality of the kiosk preview, 1-100 (default 60, ~20 KB per frame)")
+    p.add_argument("--stream-inflight", type=int, default=int(env("KIOSK_STREAM_INFLIGHT", "4") or 4), metavar="N",
+                   help="preview frames allowed on the way before the server confirms (default 4; 1 = wait for each)")
     p.add_argument("--verbose", action="store_true", help="also print raw serial lines")
     args = p.parse_args(argv)
     args.token = env("GATEWAY_TOKEN", "")
