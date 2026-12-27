@@ -366,10 +366,10 @@ def parse_args(argv=None):
     p.add_argument("--show", action="store_true", help="also show a local camera window (the kiosk shows the camera anyway)")
     p.add_argument("--stream-fps", type=float, default=float(env("KIOSK_STREAM_FPS", "15") or 0), metavar="N",
                    help="camera preview frames per second sent to the kiosk (0 = off, default 15)")
-    p.add_argument("--stream-width", type=int, default=int(env("KIOSK_STREAM_WIDTH", "640") or 640), metavar="PX",
-                   help="width of the kiosk preview in pixels (default 640)")
-    p.add_argument("--stream-quality", type=int, default=int(env("KIOSK_STREAM_QUALITY", "60") or 60), metavar="Q",
-                   help="JPEG quality of the kiosk preview, 1-100 (default 60, ~20 KB per frame)")
+    p.add_argument("--stream-width", type=int, default=int(env("KIOSK_STREAM_WIDTH", "800") or 800), metavar="PX",
+                   help="width of the kiosk preview in pixels (default 800)")
+    p.add_argument("--stream-quality", type=int, default=int(env("KIOSK_STREAM_QUALITY", "75") or 75), metavar="Q",
+                   help="JPEG quality of the kiosk preview, 1-100 (default 75, ~30 KB per frame)")
     p.add_argument("--stream-inflight", type=int, default=int(env("KIOSK_STREAM_INFLIGHT", "4") or 4), metavar="N",
                    help="preview frames allowed on the way before the server confirms (default 4; 1 = wait for each)")
     p.add_argument("--verbose", action="store_true", help="also print raw serial lines")
