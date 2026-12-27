@@ -15,7 +15,7 @@
 
 #include "types.h"  // structs/enums live here so the Arduino prototype generator sees them
 
-const char *FW_VERSION = "main-1.5";
+const char *FW_VERSION = "main-1.6";
 
 // One clock reading per loop() pass, used everywhere. Mixing this with a later
 // millis() call can make "now - start" wrap around to a huge number.
@@ -45,11 +45,10 @@ const unsigned long US_QUIET_AFTER_SERVO_MS = 200; // servo current upsets the H
 
 const unsigned long IR_DEBOUNCE_MS = 30;
 
-// main-1.5: the arm opens the other way (towards the road, away from the ESP32).
-// Closed is mid-range (90) so there is room to swing either way; the arm is re-seated on the
-// shaft pointing up at 90. To swing the old way again: OPEN 180 (no re-seat needed).
+// main-1.6: closed = 90 (arm horizontal across the road), open = 180 (arm swings UP).
+// Closed is mid-range so the arm can swing either way; 0 would swing it downward.
 const int SERVO_CLOSED_DEG = 90;
-const int SERVO_OPEN_DEG = 0;
+const int SERVO_OPEN_DEG = 180;
 // Each duty update waits for the 20 ms PWM frame (measured ~40 ms per write),
 // so use few, larger steps: 10 × 9° ≈ 400 ms for a 90° move.
 const int SERVO_STEP_DEG = 9;
